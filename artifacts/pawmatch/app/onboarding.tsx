@@ -1,0 +1,511 @@
+import { Feather } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
+import { router } from "expo-router";
+import React, { useState } from "react";
+import {
+  Alert,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useApp } from "@/context/AppContext";
+import { useColors } from "@/hooks/useColors";
+
+const BREEDS = [
+  "Golden Retriever", "Labrador", "Border Collie", "Poodle", "French Bulldog",
+  "German Shepherd", "Beagle", "Shiba Inu", "Husky", "Corgi", "Dachshund",
+  "Bulldog", "Rottweiler", "Pomeranian", "Chihuahua", "Other",
+];
+
+const TAGS = [
+  "Playful", "Calm", "Friendly", "Athletic", "Cuddly", "Independent",
+  "Loves Water", "Good with Kids", "Vaccinated", "Neutered/Spayed",
+  "Trained", "Loves Fetch", "Hiker", "Couch Potato", "Social Butterfly",
+];
+
+export default function OnboardingScreen() {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const { setMyDog, setIsOnboarded } = useApp();
+
+  const [step, setStep] = useState(0);
+  const [ownerName, setOwnerName] = useState("");
+  const [name, setName] = useState("");
+  const [breed, setBreed] = useState("");
+  const [age, setAge] = useState("");
+  const [bio, setBio] = useState("");
+  const [imageUri, setImageUri] = useState<string | null>(null);
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+
+  const pickImage = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+    if (!result.canceled) {
+      setImageUri(result.assets[0].uri);
+    }
+  };
+
+  const toggleTag = (tag: string) => {
+    setSelectedTags((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+    );
+  };
+
+  const handleComplete = async () => {
+    if (!name || !breed || !age || !ownerName) {
+      Alert.alert("Woof!", "Please fill in all the details for your pup.");
+      return;
+    }
+    await setMyDog({
+      name,
+      breed,
+      age: parseInt(age),
+      bio: bio || `Hi, I'm ${name}! Nice to meet you!`,
+      imageUri,
+      ownerName,
+      tags: selectedTags,
+    });
+    await setIsOnboarded(true);
+    router.replace("/(tabs)");
+  };
+
+  const steps = [
+    {
+      title: "Welcome to PawMatch!",
+      subtitle: "Find the perfect playdate or soulmate for your furry friend",
+      content: (
+        <View style={styles.welcomeContent}>
+          <Text style={styles.paw}>🐾</Text>
+          <View style={styles.feature}>
+            <Feather name="heart" size={20} color={colors.primary} />
+            <Text style={[styles.featureText, { color: colors.foreground }]}>
+              Browse nearby dogs
+            </Text>
+          </View>
+          <View style={styles.feature}>
+            <Feather name="zap" size={20} color={colors.primary} />
+            <Text style={[styles.featureText, { color: colors.foreground }]}>
+              Swipe to match
+            </Text>
+          </View>
+          <View style={styles.feature}>
+            <Feather name="message-circle" size={20} color={colors.primary} />
+            <Text style={[styles.featureText, { color: colors.foreground }]}>
+              Connect with owners
+            </Text>
+          </View>
+        </View>
+      ),
+    },
+    {
+      title: "Tell us about yourself",
+      subtitle: "Your dog's owner info",
+      content: (
+        <View style={styles.formContent}>
+          <TextInput
+            style={[styles.input, { backgroundColor: colors.input, color: colors.foreground, borderColor: colors.border }]}
+            placeholder="Your name"
+            placeholderTextColor={colors.mutedForeground}
+            value={ownerName}
+            onChangeText={setOwnerName}
+          />
+        </View>
+      ),
+    },
+    {
+      title: "Your Dog's Name",
+      subtitle: "What do you call your furry friend?",
+      content: (
+        <View style={styles.formContent}>
+          <TextInput
+            style={[styles.input, { backgroundColor: colors.input, color: colors.foreground, borderColor: colors.border }]}
+            placeholder="Dog's name"
+            placeholderTextColor={colors.mutedForeground}
+            value={name}
+            onChangeText={setName}
+          />
+        </View>
+      ),
+    },
+    {
+      title: "Breed & Age",
+      subtitle: "Help others learn more about your pup",
+      content: (
+        <View style={styles.formContent}>
+          <Text style={[styles.label, { color: colors.foreground }]}>Breed</Text>
+          <ScrollView style={styles.breedList} showsVerticalScrollIndicator={false}>
+            <View style={styles.breedGrid}>
+              {BREEDS.map((b) => (
+                <TouchableOpacity
+                  key={b}
+                  style={[
+                    styles.breedPill,
+                    {
+                      backgroundColor:
+                        breed === b ? colors.primary : colors.secondary,
+                    },
+                  ]}
+                  onPress={() => setBreed(b)}
+                >
+                  <Text
+                    style={[
+                      styles.breedPillText,
+                      { color: breed === b ? colors.primaryForeground : colors.foreground },
+                    ]}
+                  >
+                    {b}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </ScrollView>
+          <Text style={[styles.label, { color: colors.foreground, marginTop: 12 }]}>Age (years)</Text>
+          <TextInput
+            style={[styles.input, { backgroundColor: colors.input, color: colors.foreground, borderColor: colors.border }]}
+            placeholder="e.g., 2"
+            placeholderTextColor={colors.mutedForeground}
+            value={age}
+            onChangeText={setAge}
+            keyboardType="number-pad"
+          />
+        </View>
+      ),
+    },
+    {
+      title: "Add a Photo",
+      subtitle: "Show off your pup!",
+      content: (
+        <View style={styles.photoContent}>
+          <TouchableOpacity style={styles.photoPickerWrapper} onPress={pickImage}>
+            {imageUri ? (
+              <Image source={{ uri: imageUri }} style={styles.photoPreview} />
+            ) : (
+              <View style={[styles.photoPlaceholder, { backgroundColor: colors.secondary }]}>
+                <Feather name="camera" size={40} color={colors.primary} />
+                <Text style={[styles.photoPlaceholderText, { color: colors.mutedForeground }]}>
+                  Tap to add photo
+                </Text>
+              </View>
+            )}
+          </TouchableOpacity>
+          {imageUri && (
+            <TouchableOpacity onPress={pickImage}>
+              <Text style={[styles.changePhoto, { color: colors.primary }]}>Change photo</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      ),
+    },
+    {
+      title: "Personality",
+      subtitle: "Tell us what makes your dog special",
+      content: (
+        <View style={styles.formContent}>
+          <TextInput
+            style={[
+              styles.input,
+              styles.bioInput,
+              { backgroundColor: colors.input, color: colors.foreground, borderColor: colors.border },
+            ]}
+            placeholder={`Hi, I'm ${name || "a good doggo"}! I love...`}
+            placeholderTextColor={colors.mutedForeground}
+            value={bio}
+            onChangeText={setBio}
+            multiline
+            maxLength={200}
+          />
+          <Text style={[styles.charCount, { color: colors.mutedForeground }]}>
+            {bio.length}/200
+          </Text>
+          <Text style={[styles.label, { color: colors.foreground, marginTop: 8 }]}>Tags</Text>
+          <View style={styles.tagGrid}>
+            {TAGS.map((tag) => (
+              <TouchableOpacity
+                key={tag}
+                style={[
+                  styles.tagPill,
+                  {
+                    backgroundColor: selectedTags.includes(tag)
+                      ? colors.primary
+                      : colors.secondary,
+                  },
+                ]}
+                onPress={() => toggleTag(tag)}
+              >
+                <Text
+                  style={[
+                    styles.tagPillText,
+                    {
+                      color: selectedTags.includes(tag)
+                        ? colors.primaryForeground
+                        : colors.foreground,
+                    },
+                  ]}
+                >
+                  {tag}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      ),
+    },
+  ];
+
+  const currentStep = steps[step];
+  const isLast = step === steps.length - 1;
+
+  return (
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
+      <View
+        style={[
+          styles.container,
+          {
+            backgroundColor: colors.background,
+            paddingTop: insets.top + (Platform.OS === "web" ? 67 : 0),
+            paddingBottom: insets.bottom + (Platform.OS === "web" ? 34 : 0),
+          },
+        ]}
+      >
+        <View style={styles.progressBar}>
+          {steps.map((_, i) => (
+            <View
+              key={i}
+              style={[
+                styles.progressDot,
+                {
+                  backgroundColor: i <= step ? colors.primary : colors.border,
+                  flex: 1,
+                },
+              ]}
+            />
+          ))}
+        </View>
+
+        <ScrollView
+          style={styles.scrollArea}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <Text style={[styles.title, { color: colors.foreground }]}>
+            {currentStep.title}
+          </Text>
+          <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
+            {currentStep.subtitle}
+          </Text>
+
+          {currentStep.content}
+        </ScrollView>
+
+        <View style={styles.footer}>
+          {step > 0 && (
+            <TouchableOpacity
+              style={[styles.backBtn, { borderColor: colors.border }]}
+              onPress={() => setStep((s) => s - 1)}
+            >
+              <Feather name="arrow-left" size={20} color={colors.foreground} />
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity
+            style={[
+              styles.nextBtn,
+              { backgroundColor: colors.primary, flex: step > 0 ? 1 : undefined },
+            ]}
+            onPress={isLast ? handleComplete : () => setStep((s) => s + 1)}
+          >
+            <Text style={[styles.nextBtnText, { color: colors.primaryForeground }]}>
+              {isLast ? "Find My Match!" : "Continue"}
+            </Text>
+            {!isLast && (
+              <Feather name="arrow-right" size={18} color={colors.primaryForeground} />
+            )}
+          </TouchableOpacity>
+        </View>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  progressBar: {
+    flexDirection: "row",
+    gap: 4,
+    paddingHorizontal: 24,
+    paddingTop: 16,
+    paddingBottom: 8,
+    height: 28,
+  },
+  progressDot: {
+    height: 4,
+    borderRadius: 2,
+  },
+  scrollArea: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingHorizontal: 24,
+    paddingBottom: 16,
+  },
+  title: {
+    fontSize: 28,
+    fontFamily: "Inter_700Bold",
+    marginTop: 16,
+    marginBottom: 4,
+  },
+  subtitle: {
+    fontSize: 15,
+    fontFamily: "Inter_400Regular",
+    marginBottom: 24,
+    lineHeight: 22,
+  },
+  welcomeContent: {
+    alignItems: "center",
+    paddingTop: 16,
+    gap: 16,
+  },
+  paw: {
+    fontSize: 80,
+    marginBottom: 8,
+  },
+  feature: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    width: "100%",
+  },
+  featureText: {
+    fontSize: 16,
+    fontFamily: "Inter_500Medium",
+  },
+  formContent: {
+    gap: 8,
+  },
+  label: {
+    fontSize: 14,
+    fontFamily: "Inter_600SemiBold",
+    marginBottom: 4,
+  },
+  input: {
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 14,
+    fontSize: 16,
+    fontFamily: "Inter_400Regular",
+  },
+  bioInput: {
+    minHeight: 100,
+    textAlignVertical: "top",
+  },
+  charCount: {
+    fontSize: 12,
+    textAlign: "right",
+    fontFamily: "Inter_400Regular",
+  },
+  breedList: {
+    maxHeight: 200,
+  },
+  breedGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  breedPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+  },
+  breedPillText: {
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+  },
+  tagGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  tagPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+  tagPillText: {
+    fontSize: 12,
+    fontFamily: "Inter_500Medium",
+  },
+  photoContent: {
+    alignItems: "center",
+    gap: 16,
+    paddingTop: 8,
+  },
+  photoPickerWrapper: {
+    width: 200,
+    height: 200,
+    borderRadius: 100,
+    overflow: "hidden",
+  },
+  photoPreview: {
+    width: "100%",
+    height: "100%",
+  },
+  photoPlaceholder: {
+    width: "100%",
+    height: "100%",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 8,
+  },
+  photoPlaceholderText: {
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+  },
+  changePhoto: {
+    fontSize: 14,
+    fontFamily: "Inter_500Medium",
+  },
+  footer: {
+    flexDirection: "row",
+    gap: 12,
+    paddingHorizontal: 24,
+    paddingTop: 12,
+    paddingBottom: 16,
+  },
+  backBtn: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    borderWidth: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  nextBtn: {
+    flex: 1,
+    height: 52,
+    borderRadius: 26,
+    justifyContent: "center",
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 8,
+  },
+  nextBtnText: {
+    fontSize: 16,
+    fontFamily: "Inter_600SemiBold",
+  },
+});

@@ -1,0 +1,32 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "1tttH-Hbyye4T61QfbM_N"
+uri = "file://artifacts/pawmatch/assets/images/icon.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "mN5Knr2mKQ5wubjZQlTLo"
+uri = "file://artifacts/pawmatch/assets/images/hero_dogs.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "vQ5wSAHcO6xc0j5p61Tpr"
+uri = "file://artifacts/pawmatch/assets/images/dog_sample_1.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "OaPDuL4dw2GX209HJddHn"
+uri = "file://artifacts/pawmatch/assets/images/dog_sample_2.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "lBDHm8HIOmqiFavPlTrav"
+uri = "file://artifacts/pawmatch/assets/images/dog_sample_3.png"
+type = "image"
+title = "generated_image"

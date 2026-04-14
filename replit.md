@@ -16,6 +16,22 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **API codegen**: Orval (from OpenAPI spec)
 - **Build**: esbuild (CJS bundle)
 
+## Artifacts
+
+### PawMatch - Dog Dating App (`artifacts/pawmatch`)
+A fully functional dating app for dogs built with Expo (React Native). Features:
+- **Onboarding**: 6-step flow to create your dog's profile (owner info, name, breed, age, photo, bio & personality tags)
+- **Discover**: Tinder-style swipe cards with 8 sample dogs. Swipe right to like, left to pass, up to super-like
+- **Matching**: Random match algorithm (~60% chance on like). Match modal celebration screen
+- **Matches**: List of all matched dogs with unread message badges
+- **Chat**: Messaging interface with auto-reply simulation and quick-reply suggestions
+- **Profile**: View/edit your dog's profile with stats (likes sent, matches)
+- **State**: Fully persisted with AsyncStorage — profile, matches, messages survive app restarts
+
+**Color palette**: Warm coral/salmon (#FF6B6B primary) on cream background (#FFF8F5)
+**Fonts**: Inter (400/500/600/700)
+**Key packages**: `@react-native-async-storage/async-storage`, `expo-image-picker`, `expo-haptics`
+
 ## Key Commands
 
 - `pnpm run typecheck` — full typecheck across all packages
