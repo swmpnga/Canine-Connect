@@ -1,7 +1,9 @@
 import { Feather } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
+import { router } from "expo-router";
 import React, { useState } from "react";
 import {
+  Alert,
   Image,
   Platform,
   ScrollView,
@@ -10,10 +12,9 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-  Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useApp } from "@/context/AppContext";
+import { SAMPLE_DOGS, useApp, type DogProfile, type Match } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
 
 const TAGS = [
@@ -22,17 +23,118 @@ const TAGS = [
   "Trained", "Loves Fetch", "Hiker", "Couch Potato", "Social Butterfly",
 ];
 
+function SectionHeader({
+  title,
+  count,
+  expanded,
+  onToggle,
+}: {
+  title: string;
+  count: number;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
+  const colors = useColors();
+  return (
+    <TouchableOpacity
+      style={[styles.sectionHeader, { backgroundColor: colors.card, borderColor: colors.border }]}
+      onPress={onToggle}
+      activeOpacity={0.7}
+    >
+      <View style={styles.sectionHeaderLeft}>
+        <Text style={[styles.sectionTitle, { color: colors.foreground }]}>{title}</Text>
+        <View style={[styles.countBadge, { backgroundColor: colors.primary }]}>
+          <Text style={styles.countBadgeText}>{count}</Text>
+        </View>
+      </View>
+      <Feather
+        name={expanded ? "chevron-up" : "chevron-down"}
+        size={18}
+        color={colors.mutedForeground}
+      />
+    </TouchableOpacity>
+  );
+}
+
+function MatchCard({ match }: { match: Match }) {
+  const colors = useColors();
+  return (
+    <TouchableOpacity
+      style={[styles.dogCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+      onPress={() => router.push(`/chat/${match.id}`)}
+      activeOpacity={0.75}
+    >
+      <Image source={{ uri: match.dog.imageUri }} style={styles.dogCardImage} />
+      {match.unread > 0 && (
+        <View style={[styles.unreadDot, { backgroundColor: colors.primary }]}>
+          <Text style={styles.unreadDotText}>{match.unread}</Text>
+        </View>
+      )}
+      <View style={styles.dogCardInfo}>
+        <Text style={[styles.dogCardName, { color: colors.foreground }]} numberOfLines={1}>
+          {match.dog.name}
+        </Text>
+        <Text style={[styles.dogCardBreed, { color: colors.mutedForeground }]} numberOfLines={1}>
+          {match.dog.breed}
+        </Text>
+        {match.lastMessage ? (
+          <Text style={[styles.dogCardMsg, { color: colors.mutedForeground }]} numberOfLines={1}>
+            {match.lastMessage}
+          </Text>
+        ) : (
+          <View style={[styles.chatBtn, { backgroundColor: colors.primary }]}>
+            <Text style={[styles.chatBtnText, { color: colors.primaryForeground }]}>
+              Say hi
+            </Text>
+          </View>
+        )}
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+function LikeCard({ dog }: { dog: DogProfile }) {
+  const colors = useColors();
+  return (
+    <View style={[styles.dogCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      <Image source={{ uri: dog.imageUri }} style={styles.dogCardImage} />
+      <View style={[styles.likeBadge, { backgroundColor: colors.primary }]}>
+        <Feather name="heart" size={10} color="white" />
+      </View>
+      <View style={styles.dogCardInfo}>
+        <Text style={[styles.dogCardName, { color: colors.foreground }]} numberOfLines={1}>
+          {dog.name}
+        </Text>
+        <Text style={[styles.dogCardBreed, { color: colors.mutedForeground }]} numberOfLines={1}>
+          {dog.breed}
+        </Text>
+        <Text style={[styles.dogCardAge, { color: colors.mutedForeground }]}>
+          {dog.age} yr · {dog.distance} mi
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 export default function ProfileScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { myDog, setMyDog, matches, likedIds } = useApp();
   const [editing, setEditing] = useState(false);
+  const [matchesExpanded, setMatchesExpanded] = useState(true);
+  const [likesExpanded, setLikesExpanded] = useState(true);
 
   const [bio, setBio] = useState(myDog?.bio || "");
   const [tags, setTags] = useState<string[]>(myDog?.tags || []);
   const [imageUri, setImageUri] = useState<string | null>(myDog?.imageUri || null);
 
   const paddingTop = insets.top + (Platform.OS === "web" ? 67 : 0) + 8;
+
+  // Dogs that were liked but haven't matched yet
+  const likedDogs = SAMPLE_DOGS.filter(
+    (d) =>
+      likedIds.has(d.id) && !matches.some((m) => m.dog.id === d.id)
+  );
 
   const toggleTag = (tag: string) => {
     setTags((prev) =>
@@ -73,21 +175,14 @@ export default function ProfileScreen() {
       ]}
       showsVerticalScrollIndicator={false}
     >
+      {/* Header */}
       <View style={styles.headerRow}>
         <Text style={[styles.title, { color: colors.foreground }]}>My Profile</Text>
         <TouchableOpacity
-          onPress={() => {
-            if (editing) {
-              handleSave();
-            } else {
-              setEditing(true);
-            }
-          }}
+          onPress={() => (editing ? handleSave() : setEditing(true))}
           style={[
             styles.editBtn,
-            {
-              backgroundColor: editing ? colors.primary : colors.secondary,
-            },
+            { backgroundColor: editing ? colors.primary : colors.secondary },
           ]}
         >
           <Feather
@@ -98,9 +193,7 @@ export default function ProfileScreen() {
           <Text
             style={[
               styles.editBtnText,
-              {
-                color: editing ? colors.primaryForeground : colors.foreground,
-              },
+              { color: editing ? colors.primaryForeground : colors.foreground },
             ]}
           >
             {editing ? "Save" : "Edit"}
@@ -108,6 +201,7 @@ export default function ProfileScreen() {
         </TouchableOpacity>
       </View>
 
+      {/* Dog photo + name */}
       <View style={styles.profileCard}>
         <TouchableOpacity
           onPress={editing ? pickImage : undefined}
@@ -126,10 +220,7 @@ export default function ProfileScreen() {
             </View>
           )}
         </TouchableOpacity>
-
-        <Text style={[styles.dogName, { color: colors.foreground }]}>
-          {myDog.name}
-        </Text>
+        <Text style={[styles.dogName, { color: colors.foreground }]}>{myDog.name}</Text>
         <Text style={[styles.dogBreed, { color: colors.mutedForeground }]}>
           {myDog.breed} · {myDog.age} years old
         </Text>
@@ -138,21 +229,76 @@ export default function ProfileScreen() {
         </Text>
       </View>
 
+      {/* Quick stats strip */}
       <View style={styles.statsRow}>
-        <View style={[styles.statCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.statNumber, { color: colors.primary }]}>
-            {likedIds.size}
-          </Text>
-          <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>Likes Sent</Text>
+        <View style={[styles.statPill, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Feather name="heart" size={14} color={colors.primary} />
+          <Text style={[styles.statNum, { color: colors.foreground }]}>{likedIds.size}</Text>
+          <Text style={[styles.statLbl, { color: colors.mutedForeground }]}>Likes Sent</Text>
         </View>
-        <View style={[styles.statCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.statNumber, { color: colors.primary }]}>
-            {matches.length}
-          </Text>
-          <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>Matches</Text>
+        <View style={[styles.statPill, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Feather name="zap" size={14} color={colors.primary} />
+          <Text style={[styles.statNum, { color: colors.foreground }]}>{matches.length}</Text>
+          <Text style={[styles.statLbl, { color: colors.mutedForeground }]}>Matches</Text>
         </View>
       </View>
 
+      {/* ── Matches section ── */}
+      <View>
+        <SectionHeader
+          title="Matches"
+          count={matches.length}
+          expanded={matchesExpanded}
+          onToggle={() => setMatchesExpanded((v) => !v)}
+        />
+        {matchesExpanded && (
+          <View style={styles.cardGrid}>
+            {matches.length === 0 ? (
+              <View style={[styles.emptyBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Feather name="heart" size={28} color={colors.border} />
+                <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
+                  No matches yet — keep swiping!
+                </Text>
+              </View>
+            ) : (
+              matches.map((match) => <MatchCard key={match.id} match={match} />)
+            )}
+          </View>
+        )}
+      </View>
+
+      {/* ── Likes Sent section ── */}
+      <View>
+        <SectionHeader
+          title="Likes Sent"
+          count={likedIds.size}
+          expanded={likesExpanded}
+          onToggle={() => setLikesExpanded((v) => !v)}
+        />
+        {likesExpanded && (
+          <View style={styles.cardGrid}>
+            {likedDogs.length === 0 && matches.length === 0 ? (
+              <View style={[styles.emptyBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Feather name="heart" size={28} color={colors.border} />
+                <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
+                  No likes sent yet — start swiping!
+                </Text>
+              </View>
+            ) : likedDogs.length === 0 ? (
+              <View style={[styles.emptyBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Feather name="zap" size={28} color={colors.primary} />
+                <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
+                  All your likes turned into matches!
+                </Text>
+              </View>
+            ) : (
+              likedDogs.map((dog) => <LikeCard key={dog.id} dog={dog} />)
+            )}
+          </View>
+        )}
+      </View>
+
+      {/* ── About section ── */}
       <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <Text style={[styles.sectionTitle, { color: colors.foreground }]}>About</Text>
         {editing ? (
@@ -175,6 +321,7 @@ export default function ProfileScreen() {
         )}
       </View>
 
+      {/* ── Personality tags section ── */}
       <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Personality</Text>
         <View style={styles.tagsContainer}>
@@ -208,10 +355,7 @@ export default function ProfileScreen() {
               ))
             : myDog.tags.length > 0
             ? myDog.tags.map((tag) => (
-                <View
-                  key={tag}
-                  style={[styles.tag, { backgroundColor: colors.secondary }]}
-                >
+                <View key={tag} style={[styles.tag, { backgroundColor: colors.secondary }]}>
                   <Text style={[styles.tagText, { color: colors.primary }]}>{tag}</Text>
                 </View>
               ))
@@ -227,22 +371,15 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  content: {
-    paddingHorizontal: 16,
-    gap: 16,
-  },
+  container: { flex: 1 },
+  content: { paddingHorizontal: 16, gap: 14 },
+
   headerRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
-  title: {
-    fontSize: 28,
-    fontFamily: "Inter_700Bold",
-  },
+  title: { fontSize: 28, fontFamily: "Inter_700Bold" },
   editBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -251,25 +388,17 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 20,
   },
-  editBtnText: {
-    fontSize: 14,
-    fontFamily: "Inter_500Medium",
-  },
-  profileCard: {
-    alignItems: "center",
-    gap: 4,
-  },
+  editBtnText: { fontSize: 14, fontFamily: "Inter_500Medium" },
+
+  profileCard: { alignItems: "center", gap: 4 },
   avatarContainer: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
+    width: 110,
+    height: 110,
+    borderRadius: 55,
     overflow: "hidden",
     marginBottom: 8,
   },
-  avatar: {
-    width: "100%",
-    height: "100%",
-  },
+  avatar: { width: "100%", height: "100%" },
   avatarPlaceholder: {
     width: "100%",
     height: "100%",
@@ -281,57 +410,127 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    height: 36,
+    height: 34,
     justifyContent: "center",
     alignItems: "center",
   },
-  dogName: {
-    fontSize: 24,
-    fontFamily: "Inter_700Bold",
-  },
-  dogBreed: {
-    fontSize: 14,
-    fontFamily: "Inter_400Regular",
-  },
-  ownerText: {
-    fontSize: 13,
-    fontFamily: "Inter_400Regular",
-  },
-  statsRow: {
-    flexDirection: "row",
-    gap: 12,
-  },
-  statCard: {
+  dogName: { fontSize: 22, fontFamily: "Inter_700Bold" },
+  dogBreed: { fontSize: 14, fontFamily: "Inter_400Regular" },
+  ownerText: { fontSize: 13, fontFamily: "Inter_400Regular" },
+
+  statsRow: { flexDirection: "row", gap: 10 },
+  statPill: {
     flex: 1,
-    padding: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  statNum: { fontSize: 18, fontFamily: "Inter_700Bold" },
+  statLbl: { fontSize: 12, fontFamily: "Inter_400Regular" },
+
+  // Section header (collapsible)
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     borderRadius: 16,
     borderWidth: 1,
+  },
+  sectionHeaderLeft: { flexDirection: "row", alignItems: "center", gap: 8 },
+  sectionTitle: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  countBadge: {
+    minWidth: 22,
+    height: 22,
+    borderRadius: 11,
+    justifyContent: "center",
     alignItems: "center",
-    gap: 4,
+    paddingHorizontal: 6,
   },
-  statNumber: {
-    fontSize: 28,
-    fontFamily: "Inter_700Bold",
+  countBadgeText: { fontSize: 11, fontFamily: "Inter_700Bold", color: "white" },
+
+  // Dog cards grid
+  cardGrid: { paddingTop: 8, gap: 8 },
+
+  dogCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 14,
+    borderWidth: 1,
+    overflow: "hidden",
+    position: "relative",
   },
-  statLabel: {
-    fontSize: 12,
+  dogCardImage: { width: 72, height: 72 },
+  dogCardInfo: {
+    flex: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 2,
+  },
+  dogCardName: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  dogCardBreed: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  dogCardAge: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  dogCardMsg: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
+
+  chatBtn: {
+    alignSelf: "flex-start",
+    marginTop: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  chatBtnText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
+
+  likeBadge: {
+    position: "absolute",
+    top: 6,
+    left: 6,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  unreadDot: {
+    position: "absolute",
+    top: 6,
+    left: 54,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 4,
+  },
+  unreadDotText: { fontSize: 10, fontFamily: "Inter_700Bold", color: "white" },
+
+  emptyBox: {
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingVertical: 24,
+    alignItems: "center",
+    gap: 8,
+  },
+  emptyText: {
+    fontSize: 13,
     fontFamily: "Inter_400Regular",
+    textAlign: "center",
+    paddingHorizontal: 24,
   },
+
+  // About / Personality sections
   section: {
     padding: 16,
     borderRadius: 16,
     borderWidth: 1,
     gap: 10,
   },
-  sectionTitle: {
-    fontSize: 16,
-    fontFamily: "Inter_600SemiBold",
-  },
-  bioText: {
-    fontSize: 14,
-    fontFamily: "Inter_400Regular",
-    lineHeight: 20,
-  },
+  bioText: { fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 20 },
   bioInput: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
@@ -341,18 +540,7 @@ const styles = StyleSheet.create({
     minHeight: 80,
     textAlignVertical: "top",
   },
-  tagsContainer: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  tag: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-  },
-  tagText: {
-    fontSize: 12,
-    fontFamily: "Inter_500Medium",
-  },
+  tagsContainer: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  tag: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20 },
+  tagText: { fontSize: 12, fontFamily: "Inter_500Medium" },
 });
