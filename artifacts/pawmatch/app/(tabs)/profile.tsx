@@ -26,15 +26,20 @@ const TAGS = [
 function SectionHeader({
   title,
   count,
+  badgeCount,
   expanded,
   onToggle,
 }: {
   title: string;
   count: number;
+  badgeCount?: number;
   expanded: boolean;
   onToggle: () => void;
 }) {
   const colors = useColors();
+  const showBadge = badgeCount !== undefined ? badgeCount > 0 : count > 0;
+  const displayCount = badgeCount !== undefined ? badgeCount : count;
+
   return (
     <TouchableOpacity
       style={[styles.sectionHeader, { backgroundColor: colors.card, borderColor: colors.border }]}
@@ -43,9 +48,14 @@ function SectionHeader({
     >
       <View style={styles.sectionHeaderLeft}>
         <Text style={[styles.sectionTitle, { color: colors.foreground }]}>{title}</Text>
-        <View style={[styles.countBadge, { backgroundColor: colors.primary }]}>
-          <Text style={styles.countBadgeText}>{count}</Text>
-        </View>
+        <Text style={[styles.sectionSubCount, { color: colors.mutedForeground }]}>
+          {count}
+        </Text>
+        {showBadge && (
+          <View style={[styles.countBadge, { backgroundColor: colors.primary }]}>
+            <Text style={styles.countBadgeText}>{displayCount}</Text>
+          </View>
+        )}
       </View>
       <Feather
         name={expanded ? "chevron-up" : "chevron-down"}
@@ -135,6 +145,8 @@ export default function ProfileScreen() {
     (d) =>
       likedIds.has(d.id) && !matches.some((m) => m.dog.id === d.id)
   );
+
+  const totalUnread = matches.reduce((sum, m) => sum + (m.unread || 0), 0);
 
   const toggleTag = (tag: string) => {
     setTags((prev) =>
@@ -248,6 +260,7 @@ export default function ProfileScreen() {
         <SectionHeader
           title="Matches"
           count={matches.length}
+          badgeCount={totalUnread}
           expanded={matchesExpanded}
           onToggle={() => setMatchesExpanded((v) => !v)}
         />
@@ -444,6 +457,10 @@ const styles = StyleSheet.create({
   },
   sectionHeaderLeft: { flexDirection: "row", alignItems: "center", gap: 8 },
   sectionTitle: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  sectionSubCount: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+  },
   countBadge: {
     minWidth: 22,
     height: 22,
