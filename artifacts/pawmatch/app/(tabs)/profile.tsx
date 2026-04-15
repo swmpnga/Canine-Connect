@@ -74,7 +74,7 @@ function MatchCard({ match }: { match: Match }) {
       onPress={() => router.push(`/chat/${match.id}`)}
       activeOpacity={0.75}
     >
-      <Image source={{ uri: match.dog.imageUri }} style={styles.dogCardImage} />
+      <Image source={{ uri: match.dog.imageUri }} style={[styles.dogCardImage, styles.dogCardImageRounded]} />
       {match.unread > 0 && (
         <View style={[styles.unreadDot, { backgroundColor: colors.primary }]}>
           <Text style={styles.unreadDotText}>{match.unread}</Text>
@@ -106,31 +106,48 @@ function MatchCard({ match }: { match: Match }) {
 function LikeCard({ dog, onRetract }: { dog: DogProfile; onRetract: () => void }) {
   const colors = useColors();
 
+  const showOptions = () => {
+    Alert.alert(
+      dog.name,
+      `${dog.breed} · ${dog.age} yr`,
+      [
+        {
+          text: "Un-Like",
+          style: "destructive",
+          onPress: onRetract,
+        },
+        { text: "Cancel", style: "cancel" },
+      ]
+    );
+  };
+
   const confirmRetract = () => {
     Alert.alert(
-      "Retract Like?",
-      `Remove your like for ${dog.name}? This cannot be undone.`,
+      "Remove Like?",
+      `Un-like ${dog.name}?`,
       [
         { text: "Cancel", style: "cancel" },
-        { text: "Retract", style: "destructive", onPress: onRetract },
+        { text: "Remove", style: "destructive", onPress: onRetract },
       ]
     );
   };
 
   return (
-    <View style={[styles.dogCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <Image source={{ uri: dog.imageUri }} style={styles.dogCardImage} />
+    <TouchableOpacity
+      style={[styles.dogCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+      onLongPress={showOptions}
+      delayLongPress={400}
+      activeOpacity={0.85}
+    >
+      {/* Image with manual border radius so we don't need overflow:hidden on the card */}
+      <Image
+        source={{ uri: dog.imageUri }}
+        style={[styles.dogCardImage, styles.dogCardImageRounded]}
+      />
       <View style={[styles.likeBadge, { backgroundColor: colors.primary }]}>
         <Feather name="heart" size={10} color="white" />
       </View>
-      {/* Retract button */}
-      <TouchableOpacity
-        style={[styles.retractBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
-        onPress={confirmRetract}
-        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-      >
-        <Feather name="x" size={11} color={colors.mutedForeground} />
-      </TouchableOpacity>
+      {/* Info — in normal flow */}
       <View style={styles.dogCardInfo}>
         <Text style={[styles.dogCardName, { color: colors.foreground }]} numberOfLines={1}>
           {dog.name}
@@ -141,8 +158,19 @@ function LikeCard({ dog, onRetract }: { dog: DogProfile; onRetract: () => void }
         <Text style={[styles.dogCardAge, { color: colors.mutedForeground }]}>
           {dog.age} yr · {dog.distance} mi
         </Text>
+        <Text style={[styles.longPressHint, { color: colors.mutedForeground }]}>
+          Hold for options
+        </Text>
       </View>
-    </View>
+      {/* X button — LAST child so it sits on top in z-order */}
+      <TouchableOpacity
+        style={[styles.retractBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
+        onPress={confirmRetract}
+        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+      >
+        <Feather name="x" size={12} color={colors.mutedForeground} />
+      </TouchableOpacity>
+    </TouchableOpacity>
   );
 }
 
@@ -505,10 +533,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderRadius: 14,
     borderWidth: 1,
-    overflow: "hidden",
     position: "relative",
   },
   dogCardImage: { width: 72, height: 72 },
+  dogCardImageRounded: {
+    borderTopLeftRadius: 13,
+    borderBottomLeftRadius: 13,
+  },
   dogCardInfo: {
     flex: 1,
     paddingHorizontal: 12,
@@ -519,6 +550,7 @@ const styles = StyleSheet.create({
   dogCardBreed: { fontSize: 12, fontFamily: "Inter_400Regular" },
   dogCardAge: { fontSize: 12, fontFamily: "Inter_400Regular" },
   dogCardMsg: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
+  longPressHint: { fontSize: 10, fontFamily: "Inter_400Regular", marginTop: 1, opacity: 0.55 },
 
   chatBtn: {
     alignSelf: "flex-start",
