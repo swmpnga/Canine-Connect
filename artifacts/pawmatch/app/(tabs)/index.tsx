@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Dimensions,
   Platform,
@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActionButtons } from "@/components/ActionButtons";
 import { BackCard, DogCard } from "@/components/DogCard";
 import { MatchModal } from "@/components/MatchModal";
+import { ParticleOverlay, type EffectType } from "@/components/ParticleOverlay";
 import { SAMPLE_DOGS, useApp, type DogProfile } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
 
@@ -29,6 +30,14 @@ export default function DiscoverScreen() {
     visible: boolean;
     dog: DogProfile | null;
   }>({ visible: false, dog: null });
+
+  // Particle burst effect
+  const burstKeyRef = useRef(0);
+  const [burst, setBurst] = useState<{ type: EffectType; key: number } | null>(null);
+  const triggerEffect = useCallback((type: EffectType) => {
+    burstKeyRef.current += 1;
+    setBurst({ type, key: burstKeyRef.current });
+  }, []);
 
   useEffect(() => {
     const filtered = SAMPLE_DOGS.filter(
@@ -143,9 +152,17 @@ export default function DiscoverScreen() {
 
       {deck.length > 0 && topDog && (
         <ActionButtons
-          onDislike={() => handleSwipeLeft(topDog)}
-          onSuperLike={() => handleSuperLike(topDog)}
-          onLike={() => handleSwipeRight(topDog)}
+          onDislike={() => { triggerEffect("leash"); handleSwipeLeft(topDog); }}
+          onSuperLike={() => { triggerEffect("bones"); handleSuperLike(topDog); }}
+          onLike={() => { triggerEffect("hearts"); handleSwipeRight(topDog); }}
+        />
+      )}
+
+      {burst && (
+        <ParticleOverlay
+          key={burst.key}
+          effect={burst.type}
+          onDone={() => setBurst(null)}
         />
       )}
 
