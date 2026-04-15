@@ -103,14 +103,34 @@ function MatchCard({ match }: { match: Match }) {
   );
 }
 
-function LikeCard({ dog }: { dog: DogProfile }) {
+function LikeCard({ dog, onRetract }: { dog: DogProfile; onRetract: () => void }) {
   const colors = useColors();
+
+  const confirmRetract = () => {
+    Alert.alert(
+      "Retract Like?",
+      `Remove your like for ${dog.name}? This cannot be undone.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Retract", style: "destructive", onPress: onRetract },
+      ]
+    );
+  };
+
   return (
     <View style={[styles.dogCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
       <Image source={{ uri: dog.imageUri }} style={styles.dogCardImage} />
       <View style={[styles.likeBadge, { backgroundColor: colors.primary }]}>
         <Feather name="heart" size={10} color="white" />
       </View>
+      {/* Retract button */}
+      <TouchableOpacity
+        style={[styles.retractBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
+        onPress={confirmRetract}
+        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+      >
+        <Feather name="x" size={11} color={colors.mutedForeground} />
+      </TouchableOpacity>
       <View style={styles.dogCardInfo}>
         <Text style={[styles.dogCardName, { color: colors.foreground }]} numberOfLines={1}>
           {dog.name}
@@ -129,7 +149,7 @@ function LikeCard({ dog }: { dog: DogProfile }) {
 export default function ProfileScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { myDog, setMyDog, matches, likedIds } = useApp();
+  const { myDog, setMyDog, matches, likedIds, unlikeDog } = useApp();
   const [editing, setEditing] = useState(false);
   const [matchesExpanded, setMatchesExpanded] = useState(true);
   const [likesExpanded, setLikesExpanded] = useState(true);
@@ -305,7 +325,13 @@ export default function ProfileScreen() {
                 </Text>
               </View>
             ) : (
-              likedDogs.map((dog) => <LikeCard key={dog.id} dog={dog} />)
+              likedDogs.map((dog) => (
+                <LikeCard
+                  key={dog.id}
+                  dog={dog}
+                  onRetract={() => unlikeDog(dog)}
+                />
+              ))
             )}
           </View>
         )}
@@ -512,6 +538,18 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     justifyContent: "center",
     alignItems: "center",
+  },
+  retractBtn: {
+    position: "absolute",
+    top: 6,
+    right: 6,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    zIndex: 10,
   },
   unreadDot: {
     position: "absolute",

@@ -54,6 +54,7 @@ interface AppContextType {
   dislikedIds: Set<string>;
   likeDog: (dog: DogProfile) => void;
   dislikeDog: (dog: DogProfile) => void;
+  unlikeDog: (dog: DogProfile) => Promise<void>;
   sendMessage: (matchId: string, text: string) => void;
   isOnboarded: boolean;
   setIsOnboarded: (v: boolean) => void;
@@ -230,6 +231,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [dislikedIds]
   );
 
+  const unlikeDog = useCallback(
+    async (dog: DogProfile) => {
+      // Remove from liked set
+      const newLiked = new Set(likedIds);
+      newLiked.delete(dog.id);
+      setLikedIds(newLiked);
+      await AsyncStorage.setItem("likedIds", JSON.stringify([...newLiked]));
+
+      // If there was a match with this dog, remove it and its messages
+      setMatches((prev) => {
+        const matchToRemove = prev.find((m) => m.dog.id === dog.id);
+        const updated = prev.filter((m) => m.dog.id !== dog.id);
+        AsyncStorage.setItem("matches", JSON.stringify(updated));
+        if (matchToRemove) {
+          setMessages((msgs) => {
+            const { [matchToRemove.id]: _removed, ...rest } = msgs;
+            AsyncStorage.setItem("messages", JSON.stringify(rest));
+            return rest;
+          });
+        }
+        return updated;
+      });
+    },
+    [likedIds]
+  );
+
   const sendMessage = useCallback(
     async (matchId: string, text: string) => {
       const newMsg: Message = {
@@ -303,6 +330,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         dislikedIds,
         likeDog,
         dislikeDog,
+        unlikeDog,
         sendMessage,
         isOnboarded,
         setIsOnboarded,
