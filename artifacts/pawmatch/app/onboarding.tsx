@@ -3,7 +3,6 @@ import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import React, { useState } from "react";
 import {
-  Alert,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -30,6 +29,24 @@ const TAGS = [
   "Trained", "Loves Fetch", "Hiker", "Couch Potato", "Social Butterfly",
 ];
 
+type Errors = {
+  ownerName?: string;
+  dogName?: string;
+  breed?: string;
+  age?: string;
+};
+
+function FieldError({ message }: { message?: string }) {
+  const colors = useColors();
+  if (!message) return null;
+  return (
+    <View style={styles.errorRow}>
+      <Feather name="alert-circle" size={13} color={colors.destructive} />
+      <Text style={[styles.errorText, { color: colors.destructive }]}>{message}</Text>
+    </View>
+  );
+}
+
 export default function OnboardingScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -43,6 +60,10 @@ export default function OnboardingScreen() {
   const [bio, setBio] = useState("");
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [errors, setErrors] = useState<Errors>({});
+
+  const clearError = (field: keyof Errors) =>
+    setErrors((prev) => ({ ...prev, [field]: undefined }));
 
   const pickImage = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -51,27 +72,48 @@ export default function OnboardingScreen() {
       aspect: [1, 1],
       quality: 0.8,
     });
-    if (!result.canceled) {
-      setImageUri(result.assets[0].uri);
-    }
+    if (!result.canceled) setImageUri(result.assets[0].uri);
   };
 
-  const toggleTag = (tag: string) => {
+  const toggleTag = (tag: string) =>
     setSelectedTags((prev) =>
       prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
     );
+
+  // Returns true if the current step passes validation
+  const validateStep = (): boolean => {
+    const next: Errors = {};
+
+    if (step === 1 && !ownerName.trim()) {
+      next.ownerName = "Your name is required";
+    }
+    if (step === 2 && !name.trim()) {
+      next.dogName = "Dog's name is required";
+    }
+    if (step === 3) {
+      if (!breed) next.breed = "Please select a breed";
+      if (!age.trim()) {
+        next.age = "Age is required";
+      } else if (isNaN(Number(age)) || Number(age) <= 0 || Number(age) > 30) {
+        next.age = "Please enter a valid age (1–30)";
+      }
+    }
+
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
+
+  const handleNext = () => {
+    if (!validateStep()) return;
+    setStep((s) => s + 1);
   };
 
   const handleComplete = async () => {
-    if (!name || !breed || !age || !ownerName) {
-      Alert.alert("Woof!", "Please fill in all the details for your pup.");
-      return;
-    }
     await setMyDog({
       name,
       breed,
       age: parseInt(age),
-      bio: bio || `Hi, I'm ${name}! Nice to meet you!`,
+      bio: bio.trim() || `Hi, I'm ${name}! Nice to meet you!`,
       imageUri,
       ownerName,
       tags: selectedTags,
@@ -81,6 +123,7 @@ export default function OnboardingScreen() {
   };
 
   const steps = [
+    // Step 0 — welcome
     {
       title: "Welcome to PawMatch!",
       subtitle: "Find the perfect playdate or soulmate for your furry friend",
@@ -89,61 +132,82 @@ export default function OnboardingScreen() {
           <Text style={styles.paw}>🐾</Text>
           <View style={styles.feature}>
             <Feather name="heart" size={20} color={colors.primary} />
-            <Text style={[styles.featureText, { color: colors.foreground }]}>
-              Browse nearby dogs
-            </Text>
+            <Text style={[styles.featureText, { color: colors.foreground }]}>Browse nearby dogs</Text>
           </View>
           <View style={styles.feature}>
             <Feather name="zap" size={20} color={colors.primary} />
-            <Text style={[styles.featureText, { color: colors.foreground }]}>
-              Swipe to match
-            </Text>
+            <Text style={[styles.featureText, { color: colors.foreground }]}>Swipe to match</Text>
           </View>
           <View style={styles.feature}>
             <Feather name="message-circle" size={20} color={colors.primary} />
-            <Text style={[styles.featureText, { color: colors.foreground }]}>
-              Connect with owners
-            </Text>
+            <Text style={[styles.featureText, { color: colors.foreground }]}>Connect with owners</Text>
           </View>
         </View>
       ),
     },
+    // Step 1 — owner name
     {
       title: "Tell us about yourself",
       subtitle: "Your dog's owner info",
       content: (
         <View style={styles.formContent}>
+          <Text style={[styles.label, { color: colors.foreground }]}>Your name</Text>
           <TextInput
-            style={[styles.input, { backgroundColor: colors.input, color: colors.foreground, borderColor: colors.border }]}
-            placeholder="Your name"
+            style={[
+              styles.input,
+              {
+                backgroundColor: colors.input,
+                color: colors.foreground,
+                borderColor: errors.ownerName ? colors.destructive : colors.border,
+              },
+            ]}
+            placeholder="e.g., Alex Smith"
             placeholderTextColor={colors.mutedForeground}
             value={ownerName}
-            onChangeText={setOwnerName}
+            onChangeText={(v) => { setOwnerName(v); clearError("ownerName"); }}
           />
+          <FieldError message={errors.ownerName} />
         </View>
       ),
     },
+    // Step 2 — dog name
     {
       title: "Your Dog's Name",
       subtitle: "What do you call your furry friend?",
       content: (
         <View style={styles.formContent}>
+          <Text style={[styles.label, { color: colors.foreground }]}>Dog's name</Text>
           <TextInput
-            style={[styles.input, { backgroundColor: colors.input, color: colors.foreground, borderColor: colors.border }]}
-            placeholder="Dog's name"
+            style={[
+              styles.input,
+              {
+                backgroundColor: colors.input,
+                color: colors.foreground,
+                borderColor: errors.dogName ? colors.destructive : colors.border,
+              },
+            ]}
+            placeholder="e.g., Bella"
             placeholderTextColor={colors.mutedForeground}
             value={name}
-            onChangeText={setName}
+            onChangeText={(v) => { setName(v); clearError("dogName"); }}
           />
+          <FieldError message={errors.dogName} />
         </View>
       ),
     },
+    // Step 3 — breed & age
     {
       title: "Breed & Age",
       subtitle: "Help others learn more about your pup",
       content: (
         <View style={styles.formContent}>
           <Text style={[styles.label, { color: colors.foreground }]}>Breed</Text>
+          {errors.breed && (
+            <View style={[styles.breedErrorBanner, { backgroundColor: colors.destructive + "15", borderColor: colors.destructive + "40" }]}>
+              <Feather name="alert-circle" size={13} color={colors.destructive} />
+              <Text style={[styles.errorText, { color: colors.destructive }]}>{errors.breed}</Text>
+            </View>
+          )}
           <ScrollView style={styles.breedList} showsVerticalScrollIndicator={false}>
             <View style={styles.breedGrid}>
               {BREEDS.map((b) => (
@@ -152,11 +216,12 @@ export default function OnboardingScreen() {
                   style={[
                     styles.breedPill,
                     {
-                      backgroundColor:
-                        breed === b ? colors.primary : colors.secondary,
+                      backgroundColor: breed === b ? colors.primary : colors.secondary,
+                      borderWidth: errors.breed ? 1 : 0,
+                      borderColor: errors.breed && breed !== b ? colors.destructive + "30" : "transparent",
                     },
                   ]}
-                  onPress={() => setBreed(b)}
+                  onPress={() => { setBreed(b); clearError("breed"); }}
                 >
                   <Text
                     style={[
@@ -170,21 +235,31 @@ export default function OnboardingScreen() {
               ))}
             </View>
           </ScrollView>
+
           <Text style={[styles.label, { color: colors.foreground, marginTop: 12 }]}>Age (years)</Text>
           <TextInput
-            style={[styles.input, { backgroundColor: colors.input, color: colors.foreground, borderColor: colors.border }]}
+            style={[
+              styles.input,
+              {
+                backgroundColor: colors.input,
+                color: colors.foreground,
+                borderColor: errors.age ? colors.destructive : colors.border,
+              },
+            ]}
             placeholder="e.g., 2"
             placeholderTextColor={colors.mutedForeground}
             value={age}
-            onChangeText={setAge}
+            onChangeText={(v) => { setAge(v); clearError("age"); }}
             keyboardType="number-pad"
           />
+          <FieldError message={errors.age} />
         </View>
       ),
     },
+    // Step 4 — photo (optional)
     {
       title: "Add a Photo",
-      subtitle: "Show off your pup!",
+      subtitle: "Show off your pup! (optional)",
       content: (
         <View style={styles.photoContent}>
           <TouchableOpacity style={styles.photoPickerWrapper} onPress={pickImage}>
@@ -204,12 +279,16 @@ export default function OnboardingScreen() {
               <Text style={[styles.changePhoto, { color: colors.primary }]}>Change photo</Text>
             </TouchableOpacity>
           )}
+          <Text style={[styles.optionalHint, { color: colors.mutedForeground }]}>
+            You can skip this and add a photo later from your profile.
+          </Text>
         </View>
       ),
     },
+    // Step 5 — personality (optional)
     {
       title: "Personality",
-      subtitle: "Tell us what makes your dog special",
+      subtitle: "Tell us what makes your dog special (optional)",
       content: (
         <View style={styles.formContent}>
           <TextInput
@@ -281,16 +360,14 @@ export default function OnboardingScreen() {
           },
         ]}
       >
+        {/* Progress bar */}
         <View style={styles.progressBar}>
           {steps.map((_, i) => (
             <View
               key={i}
               style={[
                 styles.progressDot,
-                {
-                  backgroundColor: i <= step ? colors.primary : colors.border,
-                  flex: 1,
-                },
+                { backgroundColor: i <= step ? colors.primary : colors.border, flex: 1 },
               ]}
             />
           ))}
@@ -308,7 +385,6 @@ export default function OnboardingScreen() {
           <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
             {currentStep.subtitle}
           </Text>
-
           {currentStep.content}
         </ScrollView>
 
@@ -316,7 +392,7 @@ export default function OnboardingScreen() {
           {step > 0 && (
             <TouchableOpacity
               style={[styles.backBtn, { borderColor: colors.border }]}
-              onPress={() => setStep((s) => s - 1)}
+              onPress={() => { setErrors({}); setStep((s) => s - 1); }}
             >
               <Feather name="arrow-left" size={20} color={colors.foreground} />
             </TouchableOpacity>
@@ -326,7 +402,7 @@ export default function OnboardingScreen() {
               styles.nextBtn,
               { backgroundColor: colors.primary, flex: step > 0 ? 1 : undefined },
             ]}
-            onPress={isLast ? handleComplete : () => setStep((s) => s + 1)}
+            onPress={isLast ? handleComplete : handleNext}
           >
             <Text style={[styles.nextBtnText, { color: colors.primaryForeground }]}>
               {isLast ? "Find My Match!" : "Continue"}
@@ -342,9 +418,7 @@ export default function OnboardingScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  container: { flex: 1 },
   progressBar: {
     flexDirection: "row",
     gap: 4,
@@ -353,17 +427,9 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
     height: 28,
   },
-  progressDot: {
-    height: 4,
-    borderRadius: 2,
-  },
-  scrollArea: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: 24,
-    paddingBottom: 16,
-  },
+  progressDot: { height: 4, borderRadius: 2 },
+  scrollArea: { flex: 1 },
+  scrollContent: { paddingHorizontal: 24, paddingBottom: 16 },
   title: {
     fontSize: 28,
     fontFamily: "Inter_700Bold",
@@ -376,33 +442,16 @@ const styles = StyleSheet.create({
     marginBottom: 24,
     lineHeight: 22,
   },
-  welcomeContent: {
-    alignItems: "center",
-    paddingTop: 16,
-    gap: 16,
-  },
-  paw: {
-    fontSize: 80,
-    marginBottom: 8,
-  },
-  feature: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    width: "100%",
-  },
-  featureText: {
-    fontSize: 16,
-    fontFamily: "Inter_500Medium",
-  },
-  formContent: {
-    gap: 8,
-  },
-  label: {
-    fontSize: 14,
-    fontFamily: "Inter_600SemiBold",
-    marginBottom: 4,
-  },
+
+  // Welcome
+  welcomeContent: { alignItems: "center", paddingTop: 16, gap: 16 },
+  paw: { fontSize: 80, marginBottom: 8 },
+  feature: { flexDirection: "row", alignItems: "center", gap: 12, width: "100%" },
+  featureText: { fontSize: 16, fontFamily: "Inter_500Medium" },
+
+  // Form
+  formContent: { gap: 6 },
+  label: { fontSize: 14, fontFamily: "Inter_600SemiBold", marginBottom: 2 },
   input: {
     borderWidth: 1,
     borderRadius: 12,
@@ -410,61 +459,43 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: "Inter_400Regular",
   },
-  bioInput: {
-    minHeight: 100,
-    textAlignVertical: "top",
-  },
-  charCount: {
-    fontSize: 12,
-    textAlign: "right",
-    fontFamily: "Inter_400Regular",
-  },
-  breedList: {
-    maxHeight: 200,
-  },
-  breedGrid: {
+  bioInput: { minHeight: 100, textAlignVertical: "top" },
+  charCount: { fontSize: 12, textAlign: "right", fontFamily: "Inter_400Regular" },
+
+  // Inline errors
+  errorRow: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  breedPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-  },
-  breedPillText: {
-    fontSize: 13,
-    fontFamily: "Inter_500Medium",
-  },
-  tagGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  tagPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-  },
-  tagPillText: {
-    fontSize: 12,
-    fontFamily: "Inter_500Medium",
-  },
-  photoContent: {
     alignItems: "center",
-    gap: 16,
-    paddingTop: 8,
+    gap: 5,
+    marginTop: 2,
   },
-  photoPickerWrapper: {
-    width: 200,
-    height: 200,
-    borderRadius: 100,
-    overflow: "hidden",
+  errorText: { fontSize: 12, fontFamily: "Inter_500Medium" },
+  breedErrorBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 8,
+    borderWidth: 1,
+    marginBottom: 6,
   },
-  photoPreview: {
-    width: "100%",
-    height: "100%",
-  },
+
+  // Breed
+  breedList: { maxHeight: 200 },
+  breedGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  breedPill: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20 },
+  breedPillText: { fontSize: 13, fontFamily: "Inter_500Medium" },
+
+  // Tags
+  tagGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  tagPill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20 },
+  tagPillText: { fontSize: 12, fontFamily: "Inter_500Medium" },
+
+  // Photo
+  photoContent: { alignItems: "center", gap: 16, paddingTop: 8 },
+  photoPickerWrapper: { width: 200, height: 200, borderRadius: 100, overflow: "hidden" },
+  photoPreview: { width: "100%", height: "100%" },
   photoPlaceholder: {
     width: "100%",
     height: "100%",
@@ -472,14 +503,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
   },
-  photoPlaceholderText: {
-    fontSize: 14,
+  photoPlaceholderText: { fontSize: 14, fontFamily: "Inter_400Regular" },
+  changePhoto: { fontSize: 14, fontFamily: "Inter_500Medium" },
+  optionalHint: {
+    fontSize: 12,
     fontFamily: "Inter_400Regular",
+    textAlign: "center",
+    paddingHorizontal: 24,
+    lineHeight: 18,
   },
-  changePhoto: {
-    fontSize: 14,
-    fontFamily: "Inter_500Medium",
-  },
+
+  // Footer
   footer: {
     flexDirection: "row",
     gap: 12,
@@ -504,8 +538,5 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 8,
   },
-  nextBtnText: {
-    fontSize: 16,
-    fontFamily: "Inter_600SemiBold",
-  },
+  nextBtnText: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
 });
