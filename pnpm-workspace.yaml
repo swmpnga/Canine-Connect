@@ -52,7 +52,7 @@ catalog:
   '@vitejs/plugin-react': ^5.0.4
   class-variance-authority: ^0.7.1
   clsx: ^2.1.1
-  drizzle-orm: ^0.45.1
+  drizzle-orm: ^0.45.2
   framer-motion: ^12.23.24
   lucide-react: ^0.545.0
   # Must be this exact version because expo requires it
@@ -62,7 +62,7 @@ catalog:
   tailwind-merge: ^3.3.1
   tailwindcss: ^4.1.14
   tsx: ^4.21.0
-  vite: ^7.3.0
+  vite: ^7.3.2
   zod: ^3.25.76
 
 autoInstallPeers: false
@@ -74,6 +74,28 @@ onlyBuiltDependencies:
   - unrs-resolver
 
 overrides:
+  # ============================================================================
+  # SECURITY: Force patched versions for vulnerable transitive dependencies
+  # ============================================================================
+  # picomatch v2 ReDoS (GHSA-c2c7-rcm5-vvqj, GHSA-3v7f-55p6-f55p) - fix: >=2.3.2
+  "picomatch@^2": "^2.3.2"
+  # picomatch v4 ReDoS (GHSA-c2c7-rcm5-vvqj, GHSA-3v7f-55p6-f55p) - fix: >=4.0.4
+  "picomatch@^4": "^4.0.4"
+  # path-to-regexp DoS (GHSA-j3q9-mxjg-w52f, GHSA-27v5-c462-wpq7) - fix: >=8.4.0
+  "path-to-regexp": "^8.4.0"
+  # lodash code injection (GHSA-r5fr-rjxr-66jc, GHSA-f23m-r3pf-42rh) - fix: >=4.18.0
+  "lodash": "^4.18.1"
+  # @xmldom/xmldom multiple CVEs (GHSA-2v35-w6hq-6mfw, GHSA-f6ww-3ggp-fr8h, GHSA-j759-j44w-7fr8, GHSA-x6wf-f3px-wcqx) - fix: >=0.8.13
+  "@xmldom/xmldom": "^0.9.10"
+  # brace-expansion ReDoS (GHSA-f886-m6hf-6m8v) - fix: >=2.0.3
+  "brace-expansion@^2": "^2.1.0"
+  # yaml vulnerability (GHSA-48c2-rrv3-qjmp) - fix: >=2.8.3
+  "yaml": "^2.8.4"
+  # postcss vulnerability (GHSA-qx2v-qp2m-jg93) - fix: >=8.5.10
+  "postcss": "^8.5.14"
+  # uuid vulnerability (GHSA-w5hq-g745-h8pq) - fix: >=10.0.0; v3 and v7 have no patch in-range
+  "uuid@^3": "^10.0.0"
+  "uuid@^7": "^10.0.0"
   # replit uses linux-x64 only, we can exclude all other platforms
   "esbuild>@esbuild/darwin-arm64": "-"
   "esbuild>@esbuild/darwin-x64": "-"
