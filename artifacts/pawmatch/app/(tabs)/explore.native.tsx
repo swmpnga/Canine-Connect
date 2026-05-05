@@ -236,7 +236,18 @@ function DogProfileSheet({
 }: ProfileSheetProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const { matches, messages } = useApp();
   const acted = isLiked || isDisliked || isMatched;
+
+  const match = dog ? matches.find((m) => m.dog.id === dog.id) : undefined;
+  const matchMessages = match ? messages[match.id] || [] : [];
+  const lastMessage = matchMessages[matchMessages.length - 1];
+
+  const openChat = () => {
+    if (!match) return;
+    onClose();
+    setTimeout(() => router.push(`/chat/${match.id}`), 50);
+  };
 
   return (
     <Modal
@@ -390,6 +401,113 @@ function DogProfileSheet({
                       </View>
                     ))}
                   </View>
+                </>
+              )}
+
+              {dog.photos && dog.photos.length > 0 && (
+                <>
+                  <Text
+                    style={[
+                      styles.sheetSectionLabel,
+                      { color: colors.mutedForeground },
+                    ]}
+                  >
+                    More photos
+                  </Text>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.galleryRow}
+                  >
+                    {dog.photos.map((uri, idx) => (
+                      <Image
+                        key={`${uri}-${idx}`}
+                        source={{ uri }}
+                        style={styles.galleryPhoto}
+                        resizeMode="cover"
+                      />
+                    ))}
+                  </ScrollView>
+                </>
+              )}
+
+              {isMatched && match && (
+                <>
+                  <Text
+                    style={[
+                      styles.sheetSectionLabel,
+                      { color: colors.mutedForeground },
+                    ]}
+                  >
+                    Conversation
+                  </Text>
+                  <TouchableOpacity
+                    style={[
+                      styles.chatPreview,
+                      {
+                        backgroundColor: colors.card,
+                        borderColor: colors.border,
+                      },
+                    ]}
+                    onPress={openChat}
+                    activeOpacity={0.85}
+                  >
+                    <View style={styles.chatPreviewBody}>
+                      {lastMessage ? (
+                        <>
+                          <Text
+                            style={[
+                              styles.chatPreviewLabel,
+                              { color: colors.mutedForeground },
+                            ]}
+                          >
+                            {lastMessage.senderId === "me"
+                              ? "You"
+                              : dog.name}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.chatPreviewMsg,
+                              { color: colors.foreground },
+                            ]}
+                            numberOfLines={2}
+                          >
+                            {lastMessage.text}
+                          </Text>
+                        </>
+                      ) : (
+                        <>
+                          <Text
+                            style={[
+                              styles.chatPreviewLabel,
+                              { color: colors.mutedForeground },
+                            ]}
+                          >
+                            Say hi to {dog.name}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.chatPreviewMsg,
+                              { color: colors.foreground },
+                            ]}
+                            numberOfLines={2}
+                          >
+                            “Hey {dog.name}! Want to meet at the park?”
+                          </Text>
+                        </>
+                      )}
+                    </View>
+                    <View
+                      style={[
+                        styles.chatPreviewCta,
+                        { backgroundColor: colors.primary },
+                      ]}
+                    >
+                      <Text style={styles.chatPreviewCtaText}>
+                        {lastMessage ? "Open chat  ›" : "Start chat  ›"}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
                 </>
               )}
             </View>
@@ -1008,6 +1126,43 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
   sheetTagText: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  galleryRow: { gap: 10, paddingRight: 4 },
+  galleryPhoto: {
+    width: 140,
+    height: 180,
+    borderRadius: 14,
+    backgroundColor: "#0001",
+  },
+  chatPreview: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  chatPreviewBody: { flex: 1, gap: 2 },
+  chatPreviewLabel: {
+    fontSize: 11,
+    fontFamily: "Inter_600SemiBold",
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+  },
+  chatPreviewMsg: {
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 19,
+  },
+  chatPreviewCta: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 20,
+  },
+  chatPreviewCtaText: {
+    color: "white",
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+  },
   sheetActionBar: {
     position: "absolute",
     bottom: 0,

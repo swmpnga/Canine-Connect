@@ -17,6 +17,7 @@ export interface DogProfile {
   distance: number;
   tags: string[];
   ownerName: string;
+  photos?: string[];
 }
 
 export interface Match {
@@ -99,6 +100,11 @@ const SAMPLE_DOGS: DogProfile[] = [
     distance: 1.2,
     tags: ["Playful", "Friendly", "Vaccinated"],
     ownerName: "Sarah",
+    photos: [
+      "https://images.unsplash.com/photo-1633722715534-1b22a8174a23?w=400",
+      "https://images.unsplash.com/photo-1601979031925-424e53b6caaa?w=400",
+      "https://images.unsplash.com/photo-1591946614720-90a587da4a36?w=400",
+    ],
   },
   {
     id: "2",
@@ -110,6 +116,11 @@ const SAMPLE_DOGS: DogProfile[] = [
     distance: 2.5,
     tags: ["Athletic", "Smart", "High-energy"],
     ownerName: "Jake",
+    photos: [
+      "https://images.unsplash.com/photo-1503256207526-0d5d80fa2f47?w=400",
+      "https://images.unsplash.com/photo-1494256997604-768d1f608cac?w=400",
+      "https://images.unsplash.com/photo-1530041686259-53d5e1b27a18?w=400",
+    ],
   },
   {
     id: "3",
@@ -121,6 +132,11 @@ const SAMPLE_DOGS: DogProfile[] = [
     distance: 0.8,
     tags: ["Elegant", "Hypoallergenic", "Gentle"],
     ownerName: "Emma",
+    photos: [
+      "https://images.unsplash.com/photo-1616190261049-eba90599c0c8?w=400",
+      "https://images.unsplash.com/photo-1616858744036-eecd28c1d6c3?w=400",
+      "https://images.unsplash.com/photo-1582457601528-849b96541d63?w=400",
+    ],
   },
   {
     id: "4",
@@ -132,6 +148,11 @@ const SAMPLE_DOGS: DogProfile[] = [
     distance: 3.1,
     tags: ["Calm", "Loving", "Great with kids"],
     ownerName: "Mike",
+    photos: [
+      "https://images.unsplash.com/photo-1605568427561-40dd23c2acea?w=400",
+      "https://images.unsplash.com/photo-1591160690555-5debfba289f0?w=400",
+      "https://images.unsplash.com/photo-1579213838058-1cc4dba27c45?w=400",
+    ],
   },
   {
     id: "5",
@@ -143,6 +164,11 @@ const SAMPLE_DOGS: DogProfile[] = [
     distance: 1.7,
     tags: ["Laid-back", "Funny", "Compact size"],
     ownerName: "Lisa",
+    photos: [
+      "https://images.unsplash.com/photo-1583337130417-3346a1be7dee?w=400",
+      "https://images.unsplash.com/photo-1620189507195-68309c04c4d0?w=400",
+      "https://images.unsplash.com/photo-1577767573344-c1894c4eed31?w=400",
+    ],
   },
   {
     id: "6",
@@ -154,6 +180,11 @@ const SAMPLE_DOGS: DogProfile[] = [
     distance: 4.2,
     tags: ["Loyal", "Intelligent", "Active"],
     ownerName: "Chris",
+    photos: [
+      "https://images.unsplash.com/photo-1568393691080-edb7a8e60401?w=400",
+      "https://images.unsplash.com/photo-1551717743-49959800b1f6?w=400",
+      "https://images.unsplash.com/photo-1567752881298-894bb81f9379?w=400",
+    ],
   },
   {
     id: "7",
@@ -165,6 +196,11 @@ const SAMPLE_DOGS: DogProfile[] = [
     distance: 2.0,
     tags: ["Independent", "Fluffy", "Funny"],
     ownerName: "Yuki",
+    photos: [
+      "https://images.unsplash.com/photo-1583511655802-41499927e7d4?w=400",
+      "https://images.unsplash.com/photo-1593134257782-e89567b7718a?w=400",
+      "https://images.unsplash.com/photo-1605588918252-7d04420da6df?w=400",
+    ],
   },
   {
     id: "8",
@@ -176,6 +212,11 @@ const SAMPLE_DOGS: DogProfile[] = [
     distance: 0.5,
     tags: ["Affectionate", "Gentle", "Cuddly"],
     ownerName: "Amy",
+    photos: [
+      "https://images.unsplash.com/photo-1594922033543-89e0d18b8c8d?w=400",
+      "https://images.unsplash.com/photo-1583511666372-62fc211f8377?w=400",
+      "https://images.unsplash.com/photo-1597633544424-c0f0a5fbe2a5?w=400",
+    ],
   },
 ];
 
