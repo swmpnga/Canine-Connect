@@ -52,7 +52,7 @@ interface AppContextType {
   messages: Record<string, Message[]>;
   likedIds: Set<string>;
   dislikedIds: Set<string>;
-  likeDog: (dog: DogProfile) => void;
+  likeDog: (dog: DogProfile) => Promise<boolean>;
   dislikeDog: (dog: DogProfile) => void;
   unlikeDog: (dog: DogProfile) => Promise<void>;
   sendMessage: (matchId: string, text: string) => void;
