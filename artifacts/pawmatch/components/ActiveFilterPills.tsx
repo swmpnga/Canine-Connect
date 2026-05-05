@@ -117,6 +117,24 @@ export function ActiveFilterPills({ filters, setFilters, style }: Props) {
           </TouchableOpacity>
         </View>
       ))}
+      {pills.length >= 2 && (
+        <TouchableOpacity
+          onPress={() => setFilters(DEFAULT_FILTERS)}
+          hitSlop={8}
+          accessibilityLabel="Clear all filters"
+          style={[
+            styles.clearAllPill,
+            {
+              backgroundColor: colors.primary,
+              borderColor: colors.primary,
+            },
+          ]}
+        >
+          <Text style={[styles.clearAllText, { color: colors.card }]}>
+            Clear all
+          </Text>
+        </TouchableOpacity>
+      )}
     </ScrollView>
   );
 }
@@ -157,5 +175,20 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: "Inter_700Bold",
     lineHeight: 12,
+  },
+  clearAllPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 20,
+    borderWidth: 1,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  clearAllText: {
+    fontSize: 12,
+    fontFamily: "Inter_700Bold",
   },
 });
