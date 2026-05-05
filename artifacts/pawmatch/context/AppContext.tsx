@@ -35,6 +35,30 @@ export interface Message {
   sentAt: Date;
 }
 
+export interface DogFilters {
+  maxDistance: number;
+  minAge: number;
+  maxAge: number;
+  breeds: string[];
+}
+
+export const DEFAULT_FILTERS: DogFilters = {
+  maxDistance: 10,
+  minAge: 0,
+  maxAge: 15,
+  breeds: [],
+};
+
+export function filterDogs(dogs: DogProfile[], f: DogFilters): DogProfile[] {
+  return dogs.filter(
+    (d) =>
+      d.distance <= f.maxDistance &&
+      d.age >= f.minAge &&
+      d.age <= f.maxAge &&
+      (f.breeds.length === 0 || f.breeds.includes(d.breed))
+  );
+}
+
 export interface MyDog {
   name: string;
   breed: string;
@@ -58,6 +82,8 @@ interface AppContextType {
   sendMessage: (matchId: string, text: string) => void;
   isOnboarded: boolean;
   setIsOnboarded: (v: boolean) => void;
+  filters: DogFilters;
+  setFilters: (f: DogFilters) => void;
 }
 
 const AppContext = createContext<AppContextType | null>(null);
@@ -160,28 +186,44 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [likedIds, setLikedIds] = useState<Set<string>>(new Set());
   const [dislikedIds, setDislikedIds] = useState<Set<string>>(new Set());
   const [isOnboarded, setIsOnboardedState] = useState(false);
+  const [filters, setFiltersState] = useState<DogFilters>(DEFAULT_FILTERS);
 
   useEffect(() => {
     const load = async () => {
       try {
-        const [dogData, matchData, msgData, likedData, dislikedData, onboarded] =
-          await Promise.all([
-            AsyncStorage.getItem("myDog"),
-            AsyncStorage.getItem("matches"),
-            AsyncStorage.getItem("messages"),
-            AsyncStorage.getItem("likedIds"),
-            AsyncStorage.getItem("dislikedIds"),
-            AsyncStorage.getItem("isOnboarded"),
-          ]);
+        const [
+          dogData,
+          matchData,
+          msgData,
+          likedData,
+          dislikedData,
+          onboarded,
+          filterData,
+        ] = await Promise.all([
+          AsyncStorage.getItem("myDog"),
+          AsyncStorage.getItem("matches"),
+          AsyncStorage.getItem("messages"),
+          AsyncStorage.getItem("likedIds"),
+          AsyncStorage.getItem("dislikedIds"),
+          AsyncStorage.getItem("isOnboarded"),
+          AsyncStorage.getItem("filters"),
+        ]);
         if (dogData) setMyDogState(JSON.parse(dogData));
         if (matchData) setMatches(JSON.parse(matchData));
         if (msgData) setMessages(JSON.parse(msgData));
         if (likedData) setLikedIds(new Set(JSON.parse(likedData)));
         if (dislikedData) setDislikedIds(new Set(JSON.parse(dislikedData)));
         if (onboarded) setIsOnboardedState(JSON.parse(onboarded));
+        if (filterData)
+          setFiltersState({ ...DEFAULT_FILTERS, ...JSON.parse(filterData) });
       } catch (e) {}
     };
     load();
+  }, []);
+
+  const setFilters = useCallback(async (f: DogFilters) => {
+    setFiltersState(f);
+    await AsyncStorage.setItem("filters", JSON.stringify(f));
   }, []);
 
   const setMyDog = useCallback(async (dog: MyDog) => {
@@ -334,6 +376,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         sendMessage,
         isOnboarded,
         setIsOnboarded,
+        filters,
+        setFilters,
       }}
     >
       {children}

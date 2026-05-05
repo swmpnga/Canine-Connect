@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   Image,
   Platform,
@@ -10,23 +10,48 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { FilterSheet } from "@/components/FilterSheet";
 import { MatchModal } from "@/components/MatchModal";
-import { SAMPLE_DOGS, useApp, type DogProfile } from "@/context/AppContext";
+import {
+  DEFAULT_FILTERS,
+  SAMPLE_DOGS,
+  filterDogs,
+  useApp,
+  type DogProfile,
+} from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
 
 // Web-only list view — the native map is in explore.native.tsx
 export default function ExploreScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { likedIds, dislikedIds, likeDog, dislikeDog, myDog, matches } =
-    useApp();
+  const {
+    likedIds,
+    dislikedIds,
+    likeDog,
+    dislikeDog,
+    myDog,
+    matches,
+    filters,
+    setFilters,
+  } = useApp();
 
   const [matchModal, setMatchModal] = useState<{
     visible: boolean;
     dog: DogProfile | null;
   }>({ visible: false, dog: null });
+  const [filterOpen, setFilterOpen] = useState(false);
 
-  const sorted = [...SAMPLE_DOGS].sort((a, b) => a.distance - b.distance);
+  const visibleDogs = useMemo(() => filterDogs(SAMPLE_DOGS, filters), [filters]);
+  const sorted = useMemo(
+    () => [...visibleDogs].sort((a, b) => a.distance - b.distance),
+    [visibleDogs]
+  );
+  const filtersActive =
+    filters.maxDistance !== DEFAULT_FILTERS.maxDistance ||
+    filters.minAge !== DEFAULT_FILTERS.minAge ||
+    filters.maxAge !== DEFAULT_FILTERS.maxAge ||
+    filters.breeds.length > 0;
   const paddingTop = insets.top + (Platform.OS === "web" ? 67 : 0) + 8;
 
   const handleMessage = () => {
@@ -46,12 +71,36 @@ export default function ExploreScreen() {
           },
         ]}
       >
-        <Text style={[styles.title, { color: colors.primary }]}>
-          Explore Nearby
-        </Text>
+        <View style={styles.titleRow}>
+          <Text style={[styles.title, { color: colors.primary }]}>
+            Explore Nearby
+          </Text>
+          <TouchableOpacity
+            onPress={() => setFilterOpen(true)}
+            style={[
+              styles.filterBtn,
+              {
+                backgroundColor: filtersActive ? colors.primary : colors.secondary,
+              },
+            ]}
+            activeOpacity={0.85}
+          >
+            <Text
+              style={[
+                styles.filterBtnText,
+                { color: filtersActive ? "white" : colors.primary },
+              ]}
+            >
+              ⚙ Filters
+            </Text>
+          </TouchableOpacity>
+        </View>
         <View style={[styles.pill, { backgroundColor: colors.secondary }]}>
           <Text style={[styles.pillText, { color: colors.mutedForeground }]}>
-            🗺️ Full map available on mobile
+            🐾 {filtersActive
+              ? `${visibleDogs.length} of ${SAMPLE_DOGS.length} dogs`
+              : `${SAMPLE_DOGS.length} dogs nearby`}
+            {"  ·  🗺️ Full map on mobile"}
           </Text>
         </View>
       </View>
@@ -63,6 +112,27 @@ export default function ExploreScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
+        {sorted.length === 0 && (
+          <View style={styles.empty}>
+            <Text style={[styles.emptyTitle, { color: colors.foreground }]}>
+              No dogs match your filters
+            </Text>
+            <Text
+              style={[styles.emptyBody, { color: colors.mutedForeground }]}
+            >
+              Try widening the distance or clearing breeds.
+            </Text>
+            <TouchableOpacity
+              style={[
+                styles.emptyBtn,
+                { backgroundColor: colors.primary },
+              ]}
+              onPress={() => setFilters(DEFAULT_FILTERS)}
+            >
+              <Text style={styles.emptyBtnText}>Reset filters</Text>
+            </TouchableOpacity>
+          </View>
+        )}
         {sorted.map((dog) => {
           const isLiked = likedIds.has(dog.id);
           const isDisliked = dislikedIds.has(dog.id);
@@ -158,6 +228,13 @@ export default function ExploreScreen() {
         onClose={() => setMatchModal({ visible: false, dog: null })}
         onMessage={handleMessage}
       />
+
+      <FilterSheet
+        visible={filterOpen}
+        initial={filters}
+        onApply={(f) => setFilters(f)}
+        onClose={() => setFilterOpen(false)}
+      />
     </View>
   );
 }
@@ -170,7 +247,42 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     gap: 8,
   },
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
   title: { fontSize: 22, fontFamily: "Inter_700Bold" },
+  filterBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+  },
+  filterBtnText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  empty: {
+    alignItems: "center",
+    paddingVertical: 48,
+    paddingHorizontal: 24,
+    gap: 8,
+  },
+  emptyTitle: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  emptyBody: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    textAlign: "center",
+  },
+  emptyBtn: {
+    marginTop: 12,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 22,
+  },
+  emptyBtnText: {
+    color: "white",
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
+  },
   pill: {
     alignSelf: "flex-start",
     paddingHorizontal: 12,

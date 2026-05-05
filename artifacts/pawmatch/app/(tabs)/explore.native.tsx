@@ -5,7 +5,7 @@ import MapView, {
   Marker,
   type MarkerPressEvent,
 } from "react-native-maps";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Image,
@@ -17,8 +17,15 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { FilterSheet } from "@/components/FilterSheet";
 import { MatchModal } from "@/components/MatchModal";
-import { SAMPLE_DOGS, useApp, type DogProfile } from "@/context/AppContext";
+import {
+  DEFAULT_FILTERS,
+  SAMPLE_DOGS,
+  filterDogs,
+  useApp,
+  type DogProfile,
+} from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
 
 const MILES_TO_METERS = 1609.34;
@@ -438,17 +445,37 @@ function DogProfileSheet({
 export default function ExploreScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { likedIds, dislikedIds, likeDog, dislikeDog, myDog, matches } =
-    useApp();
+  const {
+    likedIds,
+    dislikedIds,
+    likeDog,
+    dislikeDog,
+    myDog,
+    matches,
+    filters,
+    setFilters,
+  } = useApp();
 
   const [center, setCenter] = useState(DEFAULT_CENTER);
   const [locationReady, setLocationReady] = useState(false);
   const [selectedDog, setSelectedDog] = useState<DogProfile | null>(null);
   const [profileDog, setProfileDog] = useState<DogProfile | null>(null);
+  const [filterOpen, setFilterOpen] = useState(false);
   const [matchModal, setMatchModal] = useState<{
     visible: boolean;
     dog: DogProfile | null;
   }>({ visible: false, dog: null });
+
+  const visibleDogs = useMemo(() => filterDogs(SAMPLE_DOGS, filters), [filters]);
+  const visibleIds = useMemo(
+    () => new Set(visibleDogs.map((d) => d.id)),
+    [visibleDogs]
+  );
+  const filtersActive =
+    filters.maxDistance !== DEFAULT_FILTERS.maxDistance ||
+    filters.minAge !== DEFAULT_FILTERS.minAge ||
+    filters.maxAge !== DEFAULT_FILTERS.maxAge ||
+    filters.breeds.length > 0;
 
   useEffect(() => {
     (async () => {
@@ -470,7 +497,10 @@ export default function ExploreScreen() {
     })();
   }, []);
 
-  const maxRadius = Math.max(...SAMPLE_DOGS.map((d) => d.distance));
+  const maxRadius = Math.min(
+    filters.maxDistance,
+    Math.max(...SAMPLE_DOGS.map((d) => d.distance))
+  );
 
   const handleLike = useCallback(
     async (dog: DogProfile) => {
@@ -529,7 +559,7 @@ export default function ExploreScreen() {
 
         {/* Dog pins */}
         {locationReady &&
-          SAMPLE_DOGS.map((dog) => {
+          visibleDogs.map((dog) => {
             const coords = getDogCoords(center, dog);
             const isLiked = likedIds.has(dog.id);
             const isDisliked = dislikedIds.has(dog.id);
@@ -609,13 +639,68 @@ export default function ExploreScreen() {
           <Text
             style={[styles.headerSubtitle, { color: colors.mutedForeground }]}
           >
-            🐾  {SAMPLE_DOGS.length} dogs nearby
+            🐾  {filtersActive
+              ? `${visibleDogs.length} of ${SAMPLE_DOGS.length} dogs`
+              : `${SAMPLE_DOGS.length} dogs nearby`}
           </Text>
         </View>
+        <TouchableOpacity
+          onPress={() => setFilterOpen(true)}
+          style={[
+            styles.filterBtn,
+            {
+              backgroundColor: filtersActive ? colors.primary : colors.card,
+            },
+          ]}
+          activeOpacity={0.85}
+        >
+          <Text
+            style={[
+              styles.filterBtnText,
+              { color: filtersActive ? "white" : colors.primary },
+            ]}
+          >
+            {filtersActive
+              ? `Filters · ${
+                  (filters.maxDistance !== DEFAULT_FILTERS.maxDistance ? 1 : 0) +
+                  (filters.minAge !== DEFAULT_FILTERS.minAge ||
+                  filters.maxAge !== DEFAULT_FILTERS.maxAge
+                    ? 1
+                    : 0) +
+                  (filters.breeds.length > 0 ? 1 : 0)
+                }`
+              : "Filters"}
+          </Text>
+        </TouchableOpacity>
       </View>
 
+      {/* Empty state when no dogs match filters */}
+      {filtersActive && visibleDogs.length === 0 && (
+        <View
+          pointerEvents="box-none"
+          style={[styles.emptyMap, { paddingTop: insets.top + 80 }]}
+        >
+          <View style={[styles.emptyCard, { backgroundColor: colors.card }]}>
+            <Text style={[styles.emptyTitle, { color: colors.foreground }]}>
+              No dogs match your filters
+            </Text>
+            <Text
+              style={[styles.emptyBody, { color: colors.mutedForeground }]}
+            >
+              Try widening the distance or clearing breeds.
+            </Text>
+            <TouchableOpacity
+              style={[styles.emptyBtn, { backgroundColor: colors.primary }]}
+              onPress={() => setFilters(DEFAULT_FILTERS)}
+            >
+              <Text style={styles.emptyBtnText}>Reset filters</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+
       {/* Peek card */}
-      {selectedDog && (
+      {selectedDog && visibleIds.has(selectedDog.id) && (
         <DogPeekCard
           key={selectedDog.id}
           dog={selectedDog}
@@ -649,6 +734,16 @@ export default function ExploreScreen() {
         onClose={() => setMatchModal({ visible: false, dog: null })}
         onMessage={handleMessage}
       />
+
+      <FilterSheet
+        visible={filterOpen}
+        initial={filters}
+        onApply={(f) => {
+          setFilters(f);
+          setSelectedDog(null);
+        }}
+        onClose={() => setFilterOpen(false)}
+      />
     </View>
   );
 }
@@ -661,7 +756,11 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
+    flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingHorizontal: 12,
   },
   mapHeaderPill: {
     flexDirection: "row",
@@ -675,6 +774,54 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.12,
     shadowRadius: 8,
     elevation: 4,
+  },
+  filterBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 30,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  filterBtnText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  emptyMap: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    alignItems: "center",
+  },
+  emptyCard: {
+    paddingHorizontal: 22,
+    paddingVertical: 18,
+    borderRadius: 16,
+    alignItems: "center",
+    gap: 6,
+    maxWidth: 320,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+  emptyTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  emptyBody: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    textAlign: "center",
+  },
+  emptyBtn: {
+    marginTop: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 18,
+  },
+  emptyBtnText: {
+    color: "white",
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
   },
   headerTitle: { fontSize: 17, fontFamily: "Inter_700Bold" },
   headerSubtitle: { fontSize: 13, fontFamily: "Inter_400Regular" },
