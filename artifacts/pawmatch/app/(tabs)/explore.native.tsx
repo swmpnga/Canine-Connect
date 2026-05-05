@@ -9,6 +9,8 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Animated,
   Image,
+  Modal,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -45,6 +47,7 @@ interface PeekCardProps {
   onDismiss: () => void;
   onLike: () => void;
   onPass: () => void;
+  onViewProfile: () => void;
 }
 
 function DogPeekCard({
@@ -55,6 +58,7 @@ function DogPeekCard({
   onDismiss,
   onLike,
   onPass,
+  onViewProfile,
 }: PeekCardProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -98,7 +102,11 @@ function DogPeekCard({
         <View style={[styles.peekHandle, { backgroundColor: colors.border }]} />
       </TouchableOpacity>
 
-      <View style={styles.peekRow}>
+      <TouchableOpacity
+        style={styles.peekRow}
+        onPress={onViewProfile}
+        activeOpacity={0.85}
+      >
         <Image source={{ uri: dog.imageUri }} style={styles.peekPhoto} />
         <View style={styles.peekMeta}>
           <Text style={[styles.peekName, { color: colors.foreground }]}>
@@ -119,8 +127,11 @@ function DogPeekCard({
           >
             {dog.bio}
           </Text>
+          <Text style={[styles.peekViewProfile, { color: colors.primary }]}>
+            View full profile  ›
+          </Text>
         </View>
-      </View>
+      </TouchableOpacity>
 
       {isMatched ? (
         <View
@@ -195,6 +206,234 @@ function DogPeekCard({
   );
 }
 
+// ─── Full Dog Profile Sheet ───────────────────────────────────────────────────
+interface ProfileSheetProps {
+  dog: DogProfile | null;
+  isLiked: boolean;
+  isDisliked: boolean;
+  isMatched: boolean;
+  onClose: () => void;
+  onLike: () => void;
+  onPass: () => void;
+}
+
+function DogProfileSheet({
+  dog,
+  isLiked,
+  isDisliked,
+  isMatched,
+  onClose,
+  onLike,
+  onPass,
+}: ProfileSheetProps) {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const acted = isLiked || isDisliked || isMatched;
+
+  return (
+    <Modal
+      visible={dog !== null}
+      animationType="slide"
+      presentationStyle="pageSheet"
+      onRequestClose={onClose}
+    >
+      {dog && (
+        <View
+          style={[styles.sheetRoot, { backgroundColor: colors.background }]}
+        >
+          <ScrollView
+            contentContainerStyle={{ paddingBottom: insets.bottom + 120 }}
+            showsVerticalScrollIndicator={false}
+          >
+            <View>
+              <Image
+                source={{ uri: dog.imageUri }}
+                style={styles.sheetPhoto}
+                resizeMode="cover"
+              />
+              <TouchableOpacity
+                style={[
+                  styles.sheetClose,
+                  { backgroundColor: colors.card, top: insets.top + 12 },
+                ]}
+                onPress={onClose}
+                hitSlop={10}
+              >
+                <Text
+                  style={[styles.sheetCloseText, { color: colors.foreground }]}
+                >
+                  ✕
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.sheetBody}>
+              <View style={styles.sheetNameRow}>
+                <Text style={[styles.sheetName, { color: colors.foreground }]}>
+                  {dog.name},{" "}
+                  <Text
+                    style={[
+                      styles.sheetAge,
+                      { color: colors.mutedForeground },
+                    ]}
+                  >
+                    {dog.age}y
+                  </Text>
+                </Text>
+                <View
+                  style={[
+                    styles.sheetDistBadge,
+                    { backgroundColor: colors.secondary },
+                  ]}
+                >
+                  <Text
+                    style={[styles.sheetDistText, { color: colors.primary }]}
+                  >
+                    📍 {dog.distance} mi
+                  </Text>
+                </View>
+              </View>
+              <Text
+                style={[styles.sheetBreed, { color: colors.mutedForeground }]}
+              >
+                {dog.breed}
+              </Text>
+
+              {(isMatched || isLiked || isDisliked) && (
+                <View
+                  style={[
+                    styles.statusBanner,
+                    {
+                      marginHorizontal: 0,
+                      marginTop: 16,
+                      backgroundColor: isMatched
+                        ? "#4CAF5015"
+                        : isLiked
+                        ? colors.primary + "12"
+                        : colors.border,
+                      borderColor: isMatched
+                        ? "#4CAF5050"
+                        : isLiked
+                        ? colors.primary + "40"
+                        : colors.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.statusText,
+                      {
+                        color: isMatched
+                          ? "#4CAF50"
+                          : isLiked
+                          ? colors.primary
+                          : colors.mutedForeground,
+                      },
+                    ]}
+                  >
+                    {isMatched
+                      ? `🐾 You matched with ${dog.name}!`
+                      : isLiked
+                      ? "❤️ Liked — waiting for a match"
+                      : "Passed on this pup"}
+                  </Text>
+                </View>
+              )}
+
+              <Text
+                style={[
+                  styles.sheetSectionLabel,
+                  { color: colors.mutedForeground },
+                ]}
+              >
+                About
+              </Text>
+              <Text style={[styles.sheetBio, { color: colors.foreground }]}>
+                {dog.bio}
+              </Text>
+
+              {dog.tags.length > 0 && (
+                <>
+                  <Text
+                    style={[
+                      styles.sheetSectionLabel,
+                      { color: colors.mutedForeground },
+                    ]}
+                  >
+                    Personality
+                  </Text>
+                  <View style={styles.sheetTags}>
+                    {dog.tags.map((tag) => (
+                      <View
+                        key={tag}
+                        style={[
+                          styles.sheetTag,
+                          { backgroundColor: colors.secondary },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.sheetTagText,
+                            { color: colors.primary },
+                          ]}
+                        >
+                          {tag}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                </>
+              )}
+            </View>
+          </ScrollView>
+
+          {!acted && (
+            <View
+              style={[
+                styles.sheetActionBar,
+                {
+                  backgroundColor: colors.card,
+                  borderTopColor: colors.border,
+                  paddingBottom: insets.bottom + 12,
+                },
+              ]}
+            >
+              <TouchableOpacity
+                style={[
+                  styles.peekBtn,
+                  {
+                    backgroundColor: colors.card,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                  },
+                ]}
+                onPress={onPass}
+              >
+                <Text
+                  style={[
+                    styles.peekBtnText,
+                    { color: colors.mutedForeground },
+                  ]}
+                >
+                  ✕  Pass
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.peekBtn, { backgroundColor: colors.primary }]}
+                onPress={onLike}
+              >
+                <Text style={[styles.peekBtnText, { color: "white" }]}>
+                  ❤️  Like
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+      )}
+    </Modal>
+  );
+}
+
 // ─── Screen ───────────────────────────────────────────────────────────────────
 export default function ExploreScreen() {
   const colors = useColors();
@@ -205,6 +444,7 @@ export default function ExploreScreen() {
   const [center, setCenter] = useState(DEFAULT_CENTER);
   const [locationReady, setLocationReady] = useState(false);
   const [selectedDog, setSelectedDog] = useState<DogProfile | null>(null);
+  const [profileDog, setProfileDog] = useState<DogProfile | null>(null);
   const [matchModal, setMatchModal] = useState<{
     visible: boolean;
     dog: DogProfile | null;
@@ -236,6 +476,7 @@ export default function ExploreScreen() {
     async (dog: DogProfile) => {
       const isMatch = await likeDog(dog);
       setSelectedDog(null);
+      setProfileDog(null);
       if (isMatch) {
         setTimeout(() => setMatchModal({ visible: true, dog }), 350);
       }
@@ -247,6 +488,7 @@ export default function ExploreScreen() {
     (dog: DogProfile) => {
       dislikeDog(dog);
       setSelectedDog(null);
+      setProfileDog(null);
     },
     [dislikeDog]
   );
@@ -383,8 +625,22 @@ export default function ExploreScreen() {
           onDismiss={() => setSelectedDog(null)}
           onLike={() => handleLike(selectedDog)}
           onPass={() => handlePass(selectedDog)}
+          onViewProfile={() => setProfileDog(selectedDog)}
         />
       )}
+
+      {/* Full profile sheet */}
+      <DogProfileSheet
+        dog={profileDog}
+        isLiked={profileDog ? likedIds.has(profileDog.id) : false}
+        isDisliked={profileDog ? dislikedIds.has(profileDog.id) : false}
+        isMatched={
+          profileDog ? matches.some((m) => m.dog.id === profileDog.id) : false
+        }
+        onClose={() => setProfileDog(null)}
+        onLike={() => profileDog && handleLike(profileDog)}
+        onPass={() => profileDog && handlePass(profileDog)}
+      />
 
       <MatchModal
         visible={matchModal.visible}
@@ -522,5 +778,83 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: "Inter_500Medium",
     textAlign: "center",
+  },
+  peekViewProfile: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+    marginTop: 6,
+  },
+
+  sheetRoot: { flex: 1 },
+  sheetPhoto: { width: "100%", height: 380 },
+  sheetClose: {
+    position: "absolute",
+    right: 16,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.18,
+    shadowRadius: 6,
+    elevation: 4,
+  },
+  sheetCloseText: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  sheetBody: { paddingHorizontal: 20, paddingTop: 18 },
+  sheetNameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  sheetName: { fontSize: 26, fontFamily: "Inter_700Bold", flexShrink: 1 },
+  sheetAge: { fontSize: 22, fontFamily: "Inter_400Regular" },
+  sheetDistBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
+  },
+  sheetDistText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
+  sheetBreed: {
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+    marginTop: 2,
+  },
+  sheetSectionLabel: {
+    fontSize: 11,
+    fontFamily: "Inter_600SemiBold",
+    letterSpacing: 1,
+    textTransform: "uppercase",
+    marginTop: 22,
+    marginBottom: 8,
+  },
+  sheetBio: {
+    fontSize: 15,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 22,
+  },
+  sheetTags: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  sheetTag: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+  sheetTagText: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  sheetActionBar: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    flexDirection: "row",
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    borderTopWidth: 1,
   },
 });
