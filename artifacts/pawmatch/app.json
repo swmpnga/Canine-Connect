@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "PawMatch - Dating App fur Dogs",
-    "slug": "pawmatchdatingappfurdogs",
+    "name": "PawMatch - Dog Dating App",
+    "slug": "pawmatch",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "pawmatchdatingappfurdogs",
+    "scheme": "pawmatch",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "splash": {
@@ -14,12 +14,9 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": false,
-      "bundleIdentifier": "com.pawmatchdatingappfurdogs.app"
+      "supportsTablet": false
     },
-    "android": {
-      "package": "com.pawmatchdatingappfurdogs.app"
-    },
+    "android": {},
     "web": {
       "favicon": "./assets/images/icon.png"
     },
