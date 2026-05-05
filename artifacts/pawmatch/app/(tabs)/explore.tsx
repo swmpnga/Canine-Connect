@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ActiveFilterPills } from "@/components/ActiveFilterPills";
 import { FilterSheet } from "@/components/FilterSheet";
 import { MatchModal } from "@/components/MatchModal";
 import {
@@ -103,6 +104,13 @@ export default function ExploreScreen() {
             {"  ·  🗺️ Full map on mobile"}
           </Text>
         </View>
+        {filtersActive && (
+          <ActiveFilterPills
+            filters={filters}
+            setFilters={setFilters}
+            style={styles.activePills}
+          />
+        )}
       </View>
 
       <ScrollView
@@ -288,6 +296,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 20,
+  },
+  activePills: {
+    marginHorizontal: -20,
+    marginTop: 4,
   },
   pillText: { fontSize: 12, fontFamily: "Inter_400Regular" },
   list: { padding: 16, gap: 10 },

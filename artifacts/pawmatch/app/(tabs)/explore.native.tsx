@@ -17,6 +17,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ActiveFilterPills } from "@/components/ActiveFilterPills";
 import { FilterSheet } from "@/components/FilterSheet";
 import { MatchModal } from "@/components/MatchModal";
 import {
@@ -674,6 +675,15 @@ export default function ExploreScreen() {
         </TouchableOpacity>
       </View>
 
+      {filtersActive && (
+        <View
+          style={[styles.pillsRow, { top: insets.top + 64 }]}
+          pointerEvents="box-none"
+        >
+          <ActiveFilterPills filters={filters} setFilters={setFilters} />
+        </View>
+      )}
+
       {/* Empty state when no dogs match filters */}
       {filtersActive && visibleDogs.length === 0 && (
         <View
@@ -792,6 +802,11 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     alignItems: "center",
+  },
+  pillsRow: {
+    position: "absolute",
+    left: 0,
+    right: 0,
   },
   emptyCard: {
     paddingHorizontal: 22,
