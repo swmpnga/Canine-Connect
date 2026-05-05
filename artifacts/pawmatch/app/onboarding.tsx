@@ -1,10 +1,12 @@
 import { Feather } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   Image,
   KeyboardAvoidingView,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   Platform,
   ScrollView,
   StyleSheet,
@@ -14,6 +16,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AgreementContent } from "@/components/Agreement";
 import { useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
 
@@ -30,6 +33,7 @@ const TAGS = [
 ];
 
 type Errors = {
+  agreement?: string;
   ownerName?: string;
   dogName?: string;
   breed?: string;
@@ -61,6 +65,20 @@ export default function OnboardingScreen() {
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [errors, setErrors] = useState<Errors>({});
+  const [agreed, setAgreed] = useState(false);
+  const [hasReadAgreement, setHasReadAgreement] = useState(false);
+  const agreementScrollRef = useRef<ScrollView>(null);
+
+  const handleAgreementScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
+    // Mark as read when user is within 24 px of the bottom
+    if (
+      layoutMeasurement.height + contentOffset.y >=
+      contentSize.height - 24
+    ) {
+      if (!hasReadAgreement) setHasReadAgreement(true);
+    }
+  };
 
   const clearError = (field: keyof Errors) =>
     setErrors((prev) => ({ ...prev, [field]: undefined }));
@@ -84,13 +102,22 @@ export default function OnboardingScreen() {
   const validateStep = (): boolean => {
     const next: Errors = {};
 
-    if (step === 1 && !ownerName.trim()) {
+    if (step === 1) {
+      if (!hasReadAgreement) {
+        next.agreement =
+          "Please scroll to the bottom of the agreement to confirm you have read it.";
+      } else if (!agreed) {
+        next.agreement =
+          "You must check the box to accept the User Acceptance Agreement to register.";
+      }
+    }
+    if (step === 2 && !ownerName.trim()) {
       next.ownerName = "Your name is required";
     }
-    if (step === 2 && !name.trim()) {
+    if (step === 3 && !name.trim()) {
       next.dogName = "Dog's name is required";
     }
-    if (step === 3) {
+    if (step === 4) {
       if (!breed) next.breed = "Please select a breed";
       if (!age.trim()) {
         next.age = "Age is required";
@@ -109,6 +136,15 @@ export default function OnboardingScreen() {
   };
 
   const handleComplete = async () => {
+    // Final defense-in-depth gate: cannot complete without accepting the agreement.
+    if (!agreed || !hasReadAgreement) {
+      setStep(1);
+      setErrors({
+        agreement:
+          "You must read and accept the User Acceptance Agreement to register.",
+      });
+      return;
+    }
     await setMyDog({
       name,
       breed,
@@ -145,7 +181,114 @@ export default function OnboardingScreen() {
         </View>
       ),
     },
-    // Step 1 — owner name
+    // Step 1 — User Acceptance Agreement (gating)
+    {
+      title: "Before You Register",
+      subtitle:
+        "Please read and accept the User Acceptance Agreement to continue.",
+      content: (
+        <View style={styles.agreementContent}>
+          <View
+            style={[
+              styles.agreementBox,
+              {
+                backgroundColor: colors.card,
+                borderColor: errors.agreement
+                  ? colors.destructive
+                  : colors.border,
+              },
+            ]}
+          >
+            <ScrollView
+              ref={agreementScrollRef}
+              style={styles.agreementScroll}
+              contentContainerStyle={styles.agreementScrollContent}
+              showsVerticalScrollIndicator
+              onScroll={handleAgreementScroll}
+              scrollEventThrottle={32}
+              nestedScrollEnabled
+            >
+              <AgreementContent />
+            </ScrollView>
+            {!hasReadAgreement && (
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.scrollHint,
+                  { backgroundColor: colors.background + "F2" },
+                ]}
+              >
+                <Feather
+                  name="chevron-down"
+                  size={14}
+                  color={colors.mutedForeground}
+                />
+                <Text
+                  style={[
+                    styles.scrollHintText,
+                    { color: colors.mutedForeground },
+                  ]}
+                >
+                  Scroll to the bottom to continue
+                </Text>
+              </View>
+            )}
+          </View>
+
+          <TouchableOpacity
+            activeOpacity={hasReadAgreement ? 0.7 : 1}
+            onPress={() => {
+              if (!hasReadAgreement) return;
+              setAgreed((v) => !v);
+              clearError("agreement");
+            }}
+            style={[
+              styles.checkboxRow,
+              {
+                opacity: hasReadAgreement ? 1 : 0.55,
+                backgroundColor: agreed
+                  ? colors.primary + "12"
+                  : colors.secondary,
+                borderColor: errors.agreement
+                  ? colors.destructive
+                  : agreed
+                    ? colors.primary
+                    : colors.border,
+              },
+            ]}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: agreed, disabled: !hasReadAgreement }}
+            accessibilityLabel="I have read and agree to the User Acceptance Agreement"
+          >
+            <View
+              style={[
+                styles.checkbox,
+                {
+                  backgroundColor: agreed ? colors.primary : "transparent",
+                  borderColor: agreed ? colors.primary : colors.border,
+                },
+              ]}
+            >
+              {agreed && (
+                <Feather name="check" size={14} color={colors.primaryForeground} />
+              )}
+            </View>
+            <Text
+              style={[styles.checkboxLabel, { color: colors.foreground }]}
+            >
+              I have read, understood, and{" "}
+              <Text style={{ fontFamily: "Inter_700Bold" }}>agree</Text> to the
+              PawMatch User Acceptance Agreement, Waiver of Liability, Assumption
+              of Risk &amp; Indemnification Agreement. I confirm that I am at
+              least 18 years old.
+            </Text>
+          </TouchableOpacity>
+
+          <FieldError message={errors.agreement} />
+        </View>
+      ),
+    },
+    // Step 2 — owner name
     {
       title: "Tell us about yourself",
       subtitle: "Your dog's owner info",
@@ -170,7 +313,7 @@ export default function OnboardingScreen() {
         </View>
       ),
     },
-    // Step 2 — dog name
+    // Step 3 — dog name
     {
       title: "Your Dog's Name",
       subtitle: "What do you call your furry friend?",
@@ -195,7 +338,7 @@ export default function OnboardingScreen() {
         </View>
       ),
     },
-    // Step 3 — breed & age
+    // Step 4 — breed & age
     {
       title: "Breed & Age",
       subtitle: "Help others learn more about your pup",
@@ -256,7 +399,7 @@ export default function OnboardingScreen() {
         </View>
       ),
     },
-    // Step 4 — photo (optional)
+    // Step 5 — photo (optional)
     {
       title: "Add a Photo",
       subtitle: "Show off your pup! (optional)",
@@ -285,7 +428,7 @@ export default function OnboardingScreen() {
         </View>
       ),
     },
-    // Step 5 — personality (optional)
+    // Step 6 — personality (optional)
     {
       title: "Personality",
       subtitle: "Tell us what makes your dog special (optional)",
@@ -491,6 +634,52 @@ const styles = StyleSheet.create({
   tagGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   tagPill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20 },
   tagPillText: { fontSize: 12, fontFamily: "Inter_500Medium" },
+
+  // Agreement
+  agreementContent: { gap: 14, paddingBottom: 8 },
+  agreementBox: {
+    borderWidth: 1,
+    borderRadius: 14,
+    overflow: "hidden",
+    height: 360,
+  },
+  agreementScroll: { flex: 1 },
+  agreementScrollContent: { padding: 16 },
+  scrollHint: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 8,
+  },
+  scrollHintText: { fontSize: 12, fontFamily: "Inter_500Medium" },
+  checkboxRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1.5,
+  },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 2,
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: 1,
+  },
+  checkboxLabel: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 19,
+  },
 
   // Photo
   photoContent: { alignItems: "center", gap: 16, paddingTop: 8 },

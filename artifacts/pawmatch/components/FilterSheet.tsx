@@ -1,10 +1,12 @@
 import React, { useMemo, useRef, useState } from "react";
 import {
+  type LayoutChangeEvent,
   Modal,
   PanResponder,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -19,7 +21,7 @@ import { useColors } from "@/hooks/useColors";
 const MIN_DISTANCE = 0.5;
 const MAX_DISTANCE = 10;
 const MIN_AGE = 0;
-const MAX_AGE = 15;
+const MAX_AGE = 30;
 
 interface SliderProps {
   value: number;
@@ -40,7 +42,15 @@ function Slider({
   color,
   trackColor,
 }: SliderProps) {
-  const [width, setWidth] = useState(0);
+  // Use refs for layout + onChange so the PanResponder closure always reads the
+  // latest values. Using state here would freeze them inside the responder
+  // created on first render and the slider would not move.
+  const layoutRef = useRef({ width: 0, pageX: 0 });
+  const viewRef = useRef<View>(null);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
+  const [, forceRender] = useState(0);
 
   const clampToStep = (raw: number) => {
     const clamped = Math.max(min, Math.min(max, raw));
@@ -48,27 +58,44 @@ function Slider({
     return Math.max(min, Math.min(max, Number(stepped.toFixed(2))));
   };
 
-  const updateFromX = (x: number) => {
+  const updateFromPageX = (pageX: number) => {
+    const { width, pageX: layoutX } = layoutRef.current;
     if (width <= 0) return;
+    const x = pageX - layoutX;
     const ratio = Math.max(0, Math.min(1, x / width));
-    onChange(clampToStep(min + ratio * (max - min)));
+    onChangeRef.current(clampToStep(min + ratio * (max - min)));
   };
 
-  const responder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onPanResponderGrant: (e) => updateFromX(e.nativeEvent.locationX),
-      onPanResponderMove: (e) => updateFromX(e.nativeEvent.locationX),
-    })
-  ).current;
+  const onLayout = (e: LayoutChangeEvent) => {
+    layoutRef.current.width = e.nativeEvent.layout.width;
+    viewRef.current?.measureInWindow((x) => {
+      layoutRef.current.pageX = x;
+      forceRender((n) => n + 1);
+    });
+  };
+
+  const responder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onStartShouldSetPanResponderCapture: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponderCapture: () => true,
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderGrant: (e) => updateFromPageX(e.nativeEvent.pageX),
+        onPanResponderMove: (e) => updateFromPageX(e.nativeEvent.pageX),
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
 
   const pct = ((value - min) / (max - min)) * 100;
 
   return (
     <View
+      ref={viewRef}
       style={styles.sliderRoot}
-      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      onLayout={onLayout}
       {...responder.panHandlers}
     >
       <View style={[styles.sliderTrack, { backgroundColor: trackColor }]} />
@@ -93,6 +120,89 @@ interface FilterSheetProps {
   initial: DogFilters;
   onApply: (f: DogFilters) => void;
   onClose: () => void;
+}
+
+interface AgeFieldProps {
+  label: string;
+  value: number;
+  onChange: (v: number) => void;
+  bg: string;
+  fg: string;
+  accent: string;
+  border: string;
+  muted: string;
+}
+
+function AgeField({
+  label,
+  value,
+  onChange,
+  bg,
+  fg,
+  accent,
+  border,
+  muted,
+}: AgeFieldProps) {
+  const [text, setText] = useState(String(value));
+
+  React.useEffect(() => {
+    setText(String(value));
+  }, [value]);
+
+  const commit = (raw: string) => {
+    const trimmed = raw.trim();
+    if (trimmed === "") {
+      setText(String(value));
+      return;
+    }
+    const n = parseInt(trimmed, 10);
+    if (Number.isNaN(n)) {
+      setText(String(value));
+      return;
+    }
+    const clamped = Math.max(MIN_AGE, Math.min(MAX_AGE, n));
+    onChange(clamped);
+    setText(String(clamped));
+  };
+
+  const step = (delta: number) => {
+    const next = Math.max(MIN_AGE, Math.min(MAX_AGE, value + delta));
+    onChange(next);
+  };
+
+  return (
+    <View style={styles.ageBox}>
+      <Text style={[styles.ageLabel, { color: muted }]}>{label}</Text>
+      <View style={[styles.stepper, { backgroundColor: bg, borderColor: border }]}>
+        <TouchableOpacity
+          style={styles.stepBtn}
+          onPress={() => step(-1)}
+          accessibilityLabel={`Decrease ${label}`}
+        >
+          <Text style={[styles.stepText, { color: accent }]}>−</Text>
+        </TouchableOpacity>
+        <TextInput
+          style={[styles.ageInput, { color: fg }]}
+          value={text}
+          onChangeText={(v) => setText(v.replace(/[^0-9]/g, "").slice(0, 2))}
+          onBlur={() => commit(text)}
+          onSubmitEditing={() => commit(text)}
+          keyboardType="number-pad"
+          returnKeyType="done"
+          maxLength={2}
+          selectTextOnFocus
+          accessibilityLabel={`${label} age`}
+        />
+        <TouchableOpacity
+          style={styles.stepBtn}
+          onPress={() => step(1)}
+          accessibilityLabel={`Increase ${label}`}
+        >
+          <Text style={[styles.stepText, { color: accent }]}>+</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
 }
 
 export function FilterSheet({
@@ -124,13 +234,11 @@ export function FilterSheet({
     }));
   };
 
-  const stepAge = (key: "minAge" | "maxAge", delta: number) => {
-    setDraft((d) => {
-      const next = Math.max(MIN_AGE, Math.min(MAX_AGE, d[key] + delta));
-      if (key === "minAge" && next > d.maxAge) return d;
-      if (key === "maxAge" && next < d.minAge) return d;
-      return { ...d, [key]: next };
-    });
+  const setMinAge = (n: number) => {
+    setDraft((d) => ({ ...d, minAge: Math.min(n, d.maxAge) }));
+  };
+  const setMaxAge = (n: number) => {
+    setDraft((d) => ({ ...d, maxAge: Math.max(n, d.minAge) }));
   };
 
   return (
@@ -172,6 +280,7 @@ export function FilterSheet({
           style={{ flex: 1 }}
           contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
           {/* Distance */}
           <View style={styles.section}>
@@ -217,73 +326,30 @@ export function FilterSheet({
               </Text>
             </View>
             <View style={styles.ageRow}>
-              <View style={styles.ageBox}>
-                <Text style={[styles.ageLabel, { color: colors.mutedForeground }]}>
-                  Min
-                </Text>
-                <View
-                  style={[
-                    styles.stepper,
-                    { backgroundColor: colors.secondary },
-                  ]}
-                >
-                  <TouchableOpacity
-                    style={styles.stepBtn}
-                    onPress={() => stepAge("minAge", -1)}
-                  >
-                    <Text style={[styles.stepText, { color: colors.primary }]}>
-                      −
-                    </Text>
-                  </TouchableOpacity>
-                  <Text
-                    style={[styles.stepValue, { color: colors.foreground }]}
-                  >
-                    {draft.minAge}
-                  </Text>
-                  <TouchableOpacity
-                    style={styles.stepBtn}
-                    onPress={() => stepAge("minAge", 1)}
-                  >
-                    <Text style={[styles.stepText, { color: colors.primary }]}>
-                      +
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-              <View style={styles.ageBox}>
-                <Text style={[styles.ageLabel, { color: colors.mutedForeground }]}>
-                  Max
-                </Text>
-                <View
-                  style={[
-                    styles.stepper,
-                    { backgroundColor: colors.secondary },
-                  ]}
-                >
-                  <TouchableOpacity
-                    style={styles.stepBtn}
-                    onPress={() => stepAge("maxAge", -1)}
-                  >
-                    <Text style={[styles.stepText, { color: colors.primary }]}>
-                      −
-                    </Text>
-                  </TouchableOpacity>
-                  <Text
-                    style={[styles.stepValue, { color: colors.foreground }]}
-                  >
-                    {draft.maxAge}
-                  </Text>
-                  <TouchableOpacity
-                    style={styles.stepBtn}
-                    onPress={() => stepAge("maxAge", 1)}
-                  >
-                    <Text style={[styles.stepText, { color: colors.primary }]}>
-                      +
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
+              <AgeField
+                label="Min"
+                value={draft.minAge}
+                onChange={setMinAge}
+                bg={colors.secondary}
+                fg={colors.foreground}
+                accent={colors.primary}
+                border={colors.border}
+                muted={colors.mutedForeground}
+              />
+              <AgeField
+                label="Max"
+                value={draft.maxAge}
+                onChange={setMaxAge}
+                bg={colors.secondary}
+                fg={colors.foreground}
+                accent={colors.primary}
+                border={colors.border}
+                muted={colors.mutedForeground}
+              />
             </View>
+            <Text style={[styles.helperText, { color: colors.mutedForeground }]}>
+              Tap a number to type, or use − / + to adjust. Range {MIN_AGE}–{MAX_AGE} years.
+            </Text>
           </View>
 
           {/* Breeds */}
@@ -383,7 +449,7 @@ const styles = StyleSheet.create({
   sectionValue: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
 
   sliderRoot: {
-    height: 36,
+    height: 44,
     justifyContent: "center",
   },
   sliderTrack: {
@@ -401,10 +467,10 @@ const styles = StyleSheet.create({
   },
   sliderThumb: {
     position: "absolute",
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    marginLeft: -11,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    marginLeft: -12,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.2,
@@ -432,18 +498,31 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     borderRadius: 12,
-    paddingHorizontal: 6,
-    height: 44,
+    borderWidth: 1,
+    paddingHorizontal: 4,
+    height: 48,
   },
   stepBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     justifyContent: "center",
     alignItems: "center",
   },
-  stepText: { fontSize: 20, fontFamily: "Inter_600SemiBold", lineHeight: 22 },
-  stepValue: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  stepText: { fontSize: 22, fontFamily: "Inter_600SemiBold", lineHeight: 24 },
+  ageInput: {
+    flex: 1,
+    height: 36,
+    fontSize: 16,
+    fontFamily: "Inter_600SemiBold",
+    textAlign: "center",
+    padding: 0,
+  },
+  helperText: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    marginTop: 8,
+  },
 
   breedWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   breedChip: {
