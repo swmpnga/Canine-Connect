@@ -16,6 +16,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SAMPLE_DOGS, useApp, type DogProfile, type Match } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
+import { formatMiles, getDogDistance } from "@/lib/geo";
 
 const TAGS = [
   "Playful", "Calm", "Friendly", "Athletic", "Cuddly", "Independent",
@@ -105,6 +106,8 @@ function MatchCard({ match }: { match: Match }) {
 
 function LikeCard({ dog, onRetract }: { dog: DogProfile; onRetract: () => void }) {
   const colors = useColors();
+  const { userLocation } = useApp();
+  const distance = getDogDistance(dog, userLocation);
 
   const showOptions = () => {
     Alert.alert(
@@ -156,7 +159,7 @@ function LikeCard({ dog, onRetract }: { dog: DogProfile; onRetract: () => void }
           {dog.breed}
         </Text>
         <Text style={[styles.dogCardAge, { color: colors.mutedForeground }]}>
-          {dog.age} yr · {dog.distance} mi
+          {dog.age} yr · {formatMiles(distance)} mi
         </Text>
         <Text style={[styles.longPressHint, { color: colors.mutedForeground }]}>
           Hold for options

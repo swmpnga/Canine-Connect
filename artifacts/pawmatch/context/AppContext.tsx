@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Location from "expo-location";
 import React, {
   createContext,
   useCallback,
@@ -6,6 +7,9 @@ import React, {
   useEffect,
   useState,
 } from "react";
+import { getDogDistance, type LatLng } from "@/lib/geo";
+
+export type LocationPermission = "granted" | "denied" | "undetermined";
 
 export interface DogProfile {
   id: string;
@@ -50,10 +54,14 @@ export const DEFAULT_FILTERS: DogFilters = {
   breeds: [],
 };
 
-export function filterDogs(dogs: DogProfile[], f: DogFilters): DogProfile[] {
+export function filterDogs(
+  dogs: DogProfile[],
+  f: DogFilters,
+  userLocation: LatLng | null = null
+): DogProfile[] {
   return dogs.filter(
     (d) =>
-      d.distance <= f.maxDistance &&
+      getDogDistance(d, userLocation) <= f.maxDistance &&
       d.age >= f.minAge &&
       d.age <= f.maxAge &&
       (f.breeds.length === 0 || f.breeds.includes(d.breed))
@@ -85,6 +93,9 @@ interface AppContextType {
   setIsOnboarded: (v: boolean) => void;
   filters: DogFilters;
   setFilters: (f: DogFilters) => void;
+  userLocation: LatLng | null;
+  locationPermission: LocationPermission;
+  refreshLocation: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextType | null>(null);
@@ -228,6 +239,35 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [dislikedIds, setDislikedIds] = useState<Set<string>>(new Set());
   const [isOnboarded, setIsOnboardedState] = useState(false);
   const [filters, setFiltersState] = useState<DogFilters>(DEFAULT_FILTERS);
+  const [userLocation, setUserLocation] = useState<LatLng | null>(null);
+  const [locationPermission, setLocationPermission] =
+    useState<LocationPermission>("undetermined");
+
+  const refreshLocation = useCallback(async () => {
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== "granted") {
+        setLocationPermission("denied");
+        setUserLocation(null);
+        return;
+      }
+      setLocationPermission("granted");
+      const loc = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      setUserLocation({
+        latitude: loc.coords.latitude,
+        longitude: loc.coords.longitude,
+      });
+    } catch {
+      setLocationPermission("denied");
+      setUserLocation(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshLocation();
+  }, [refreshLocation]);
 
   useEffect(() => {
     const load = async () => {
@@ -419,6 +459,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setIsOnboarded,
         filters,
         setFilters,
+        userLocation,
+        locationPermission,
+        refreshLocation,
       }}
     >
       {children}

@@ -1,5 +1,5 @@
-import * as Location from "expo-location";
 import { router } from "expo-router";
+import * as Linking from "expo-linking";
 import MapView, {
   Circle,
   Marker,
@@ -28,27 +28,19 @@ import {
   type DogProfile,
 } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
+import {
+  FALLBACK_CENTER,
+  formatMiles,
+  getDogCoords,
+  getDogDistance,
+} from "@/lib/geo";
 
 const MILES_TO_METERS = 1609.34;
-const DEFAULT_CENTER = { latitude: 37.7749, longitude: -122.4194 };
-
-function getDogCoords(
-  center: { latitude: number; longitude: number },
-  dog: DogProfile
-) {
-  const bearing =
-    ((parseInt(dog.id, 10) * 137.508) % 360) * (Math.PI / 180);
-  const lat = center.latitude + (dog.distance / 69) * Math.cos(bearing);
-  const lng =
-    center.longitude +
-    (dog.distance / (69 * Math.cos(center.latitude * (Math.PI / 180)))) *
-      Math.sin(bearing);
-  return { latitude: lat, longitude: lng };
-}
 
 // ─── Dog Peek Card ────────────────────────────────────────────────────────────
 interface PeekCardProps {
   dog: DogProfile;
+  distance: number;
   isLiked: boolean;
   isDisliked: boolean;
   isMatched: boolean;
@@ -60,6 +52,7 @@ interface PeekCardProps {
 
 function DogPeekCard({
   dog,
+  distance,
   isLiked,
   isDisliked,
   isMatched,
@@ -127,7 +120,7 @@ function DogPeekCard({
             {dog.breed}
           </Text>
           <Text style={[styles.peekDist, { color: colors.primary }]}>
-            📍 {dog.distance} mi away
+            📍 {formatMiles(distance)} mi away
           </Text>
           <Text
             style={[styles.peekBio, { color: colors.foreground }]}
@@ -217,6 +210,7 @@ function DogPeekCard({
 // ─── Full Dog Profile Sheet ───────────────────────────────────────────────────
 interface ProfileSheetProps {
   dog: DogProfile | null;
+  distance: number;
   isLiked: boolean;
   isDisliked: boolean;
   isMatched: boolean;
@@ -227,6 +221,7 @@ interface ProfileSheetProps {
 
 function DogProfileSheet({
   dog,
+  distance,
   isLiked,
   isDisliked,
   isMatched,
@@ -308,7 +303,7 @@ function DogProfileSheet({
                   <Text
                     style={[styles.sheetDistText, { color: colors.primary }]}
                   >
-                    📍 {dog.distance} mi
+                    📍 {formatMiles(distance)} mi
                   </Text>
                 </View>
               </View>
@@ -573,10 +568,13 @@ export default function ExploreScreen() {
     matches,
     filters,
     setFilters,
+    userLocation,
+    locationPermission,
+    refreshLocation,
   } = useApp();
 
-  const [center, setCenter] = useState(DEFAULT_CENTER);
-  const [locationReady, setLocationReady] = useState(false);
+  const center = userLocation ?? FALLBACK_CENTER;
+  const locationReady = locationPermission !== "undetermined";
   const [selectedDog, setSelectedDog] = useState<DogProfile | null>(null);
   const [profileDog, setProfileDog] = useState<DogProfile | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -585,7 +583,10 @@ export default function ExploreScreen() {
     dog: DogProfile | null;
   }>({ visible: false, dog: null });
 
-  const visibleDogs = useMemo(() => filterDogs(SAMPLE_DOGS, filters), [filters]);
+  const visibleDogs = useMemo(
+    () => filterDogs(SAMPLE_DOGS, filters, userLocation),
+    [filters, userLocation]
+  );
   const visibleIds = useMemo(
     () => new Set(visibleDogs.map((d) => d.id)),
     [visibleDogs]
@@ -596,30 +597,17 @@ export default function ExploreScreen() {
     filters.maxAge !== DEFAULT_FILTERS.maxAge ||
     filters.breeds.length > 0;
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const { status } =
-          await Location.requestForegroundPermissionsAsync();
-        if (status === "granted") {
-          const loc = await Location.getCurrentPositionAsync({
-            accuracy: Location.Accuracy.Balanced,
-          });
-          setCenter({
-            latitude: loc.coords.latitude,
-            longitude: loc.coords.longitude,
-          });
-        }
-      } finally {
-        setLocationReady(true);
-      }
-    })();
-  }, []);
-
   const maxRadius = Math.min(
     filters.maxDistance,
-    Math.max(...SAMPLE_DOGS.map((d) => d.distance))
+    Math.max(...SAMPLE_DOGS.map((d) => getDogDistance(d, userLocation)))
   );
+
+  const selectedDistance = selectedDog
+    ? getDogDistance(selectedDog, userLocation)
+    : 0;
+  const profileDistance = profileDog
+    ? getDogDistance(profileDog, userLocation)
+    : 0;
 
   const handleLike = useCallback(
     async (dog: DogProfile) => {
@@ -654,7 +642,7 @@ export default function ExploreScreen() {
       <MapView
         style={StyleSheet.absoluteFill}
         initialRegion={{
-          ...DEFAULT_CENTER,
+          ...FALLBACK_CENTER,
           latitudeDelta: 0.14,
           longitudeDelta: 0.14,
         }}
@@ -827,11 +815,72 @@ export default function ExploreScreen() {
         </View>
       )}
 
+      {/* Location permission banner */}
+      {locationPermission === "denied" && (
+        <View
+          pointerEvents="box-none"
+          style={[
+            styles.locBannerWrap,
+            { bottom: insets.bottom + 16 },
+          ]}
+        >
+          <View
+            style={[
+              styles.locBanner,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <Text style={[styles.locBannerTitle, { color: colors.foreground }]}>
+              📍 Location is off
+            </Text>
+            <Text
+              style={[styles.locBannerBody, { color: colors.mutedForeground }]}
+            >
+              Showing dogs around a default area. Enable location to see real
+              distances and dogs near you.
+            </Text>
+            <View style={styles.locBannerActions}>
+              <TouchableOpacity
+                style={[
+                  styles.locBannerBtn,
+                  {
+                    backgroundColor: colors.secondary,
+                    borderColor: colors.border,
+                  },
+                ]}
+                onPress={() => refreshLocation()}
+              >
+                <Text
+                  style={[styles.locBannerBtnText, { color: colors.primary }]}
+                >
+                  Try again
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.locBannerBtn,
+                  { backgroundColor: colors.primary },
+                ]}
+                onPress={() => Linking.openSettings()}
+              >
+                <Text style={[styles.locBannerBtnText, { color: "white" }]}>
+                  Open settings
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      )}
+
       {/* Peek card */}
       {selectedDog && visibleIds.has(selectedDog.id) && (
         <DogPeekCard
           key={selectedDog.id}
           dog={selectedDog}
+          distance={selectedDistance}
           isLiked={likedIds.has(selectedDog.id)}
           isDisliked={dislikedIds.has(selectedDog.id)}
           isMatched={matches.some((m) => m.dog.id === selectedDog.id)}
@@ -845,6 +894,7 @@ export default function ExploreScreen() {
       {/* Full profile sheet */}
       <DogProfileSheet
         dog={profileDog}
+        distance={profileDistance}
         isLiked={profileDog ? likedIds.has(profileDog.id) : false}
         isDisliked={profileDog ? dislikedIds.has(profileDog.id) : false}
         isMatched={
@@ -956,6 +1006,45 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: "Inter_600SemiBold",
   },
+  locBannerWrap: {
+    position: "absolute",
+    left: 12,
+    right: 12,
+    alignItems: "center",
+  },
+  locBanner: {
+    width: "100%",
+    maxWidth: 380,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 14,
+    gap: 6,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+  locBannerTitle: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  locBannerBody: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 17,
+  },
+  locBannerActions: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 8,
+  },
+  locBannerBtn: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: 18,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "transparent",
+  },
+  locBannerBtnText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
   headerTitle: { fontSize: 17, fontFamily: "Inter_700Bold" },
   headerSubtitle: { fontSize: 13, fontFamily: "Inter_400Regular" },
 

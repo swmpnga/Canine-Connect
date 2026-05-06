@@ -11,7 +11,8 @@ import {
   View,
 } from "react-native";
 import { useColors } from "@/hooks/useColors";
-import type { DogProfile } from "@/context/AppContext";
+import { useApp, type DogProfile } from "@/context/AppContext";
+import { formatMiles, getDogDistance } from "@/lib/geo";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const SWIPE_THRESHOLD = SCREEN_WIDTH * 0.25;
@@ -31,6 +32,8 @@ export function DogCard({
   onSuperLike,
 }: DogCardProps) {
   const colors = useColors();
+  const { userLocation } = useApp();
+  const distance = getDogDistance(dog, userLocation);
   const position = useRef(new Animated.ValueXY()).current;
   const [swipeDirection, setSwipeDirection] = useState<
     "left" | "right" | "up" | null
@@ -166,7 +169,7 @@ export function DogCard({
           <View style={styles.distanceBadge}>
             <Feather name="map-pin" size={12} color={colors.primary} />
             <Text style={[styles.distanceText, { color: colors.primary }]}>
-              {dog.distance} mi
+              {formatMiles(distance)} mi
             </Text>
           </View>
         </View>

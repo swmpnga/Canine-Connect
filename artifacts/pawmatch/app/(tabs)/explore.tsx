@@ -21,6 +21,7 @@ import {
   type DogProfile,
 } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
+import { formatMiles, getDogDistance } from "@/lib/geo";
 
 // Web-only list view — the native map is in explore.native.tsx
 export default function ExploreScreen() {
@@ -35,6 +36,9 @@ export default function ExploreScreen() {
     matches,
     filters,
     setFilters,
+    userLocation,
+    locationPermission,
+    refreshLocation,
   } = useApp();
 
   const [matchModal, setMatchModal] = useState<{
@@ -43,10 +47,17 @@ export default function ExploreScreen() {
   }>({ visible: false, dog: null });
   const [filterOpen, setFilterOpen] = useState(false);
 
-  const visibleDogs = useMemo(() => filterDogs(SAMPLE_DOGS, filters), [filters]);
+  const visibleDogs = useMemo(
+    () => filterDogs(SAMPLE_DOGS, filters, userLocation),
+    [filters, userLocation]
+  );
   const sorted = useMemo(
-    () => [...visibleDogs].sort((a, b) => a.distance - b.distance),
-    [visibleDogs]
+    () =>
+      [...visibleDogs].sort(
+        (a, b) =>
+          getDogDistance(a, userLocation) - getDogDistance(b, userLocation)
+      ),
+    [visibleDogs, userLocation]
   );
   const filtersActive =
     filters.maxDistance !== DEFAULT_FILTERS.maxDistance ||
@@ -120,6 +131,41 @@ export default function ExploreScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
+        {locationPermission === "denied" && (
+          <View
+            style={[
+              styles.locBanner,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <Text
+              style={[styles.locBannerTitle, { color: colors.foreground }]}
+            >
+              📍 Location is off
+            </Text>
+            <Text
+              style={[
+                styles.locBannerBody,
+                { color: colors.mutedForeground },
+              ]}
+            >
+              Distances are estimated from a default area. Enable location to
+              see real proximity.
+            </Text>
+            <TouchableOpacity
+              style={[
+                styles.locBannerBtn,
+                { backgroundColor: colors.primary },
+              ]}
+              onPress={() => refreshLocation()}
+            >
+              <Text style={styles.locBannerBtnText}>Enable location</Text>
+            </TouchableOpacity>
+          </View>
+        )}
         {sorted.length === 0 && (
           <View style={styles.empty}>
             <Text style={[styles.emptyTitle, { color: colors.foreground }]}>
@@ -175,7 +221,7 @@ export default function ExploreScreen() {
                   {dog.breed}
                 </Text>
                 <Text style={[styles.dist, { color: colors.primary }]}>
-                  📍 {dog.distance} mi
+                  📍 {formatMiles(getDogDistance(dog, userLocation))} mi
                 </Text>
               </View>
 
@@ -334,5 +380,30 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: "Inter_600SemiBold",
     color: "white",
+  },
+  locBanner: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
+    gap: 6,
+    marginBottom: 4,
+  },
+  locBannerTitle: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  locBannerBody: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 17,
+  },
+  locBannerBtn: {
+    alignSelf: "flex-start",
+    marginTop: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 18,
+  },
+  locBannerBtnText: {
+    color: "white",
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
   },
 });
