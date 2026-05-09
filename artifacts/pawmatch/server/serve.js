@@ -65,14 +65,37 @@ function serveManifest(platform, res) {
   res.end(manifest);
 }
 
-// Strict hostname allowlist: letters, digits, dots, hyphens, optional :port.
-// Defends against Host / X-Forwarded-Host header injection that would
-// otherwise be reflected into the landing-page HTML and JS, enabling
-// reflected XSS and Expo deep-link spoofing. The first comma-separated
-// value of REPLIT_DOMAINS (set by the platform in production) is used as
-// the safe fallback when the request supplies a malformed or untrusted
-// host.
-const HOST_RE = /^[A-Za-z0-9.-]{1,253}(:\d{1,5})?$/;
+// Strict hostname-syntax check used only to filter junk before allowlist
+// comparison. Format-only validation is NOT sufficient on its own — see
+// ALLOWED_HOSTS for the actual trust boundary.
+const HOST_SYNTAX_RE = /^[A-Za-z0-9.-]{1,253}(:\d{1,5})?$/;
+
+// Build the allowlist of acceptable host values once at startup.
+//   - REPLIT_DOMAINS (set by the Replit platform in production) is the
+//     canonical source of trusted hostnames the app is reachable on.
+//   - In dev, REPLIT_DOMAINS may be unset; allow `localhost` and
+//     `localhost:$PORT` so local browser visits still render correctly.
+// Anything not in this set — including any X-Forwarded-Host an attacker
+// might supply — is rejected and replaced with the first allowed host.
+function buildAllowedHosts() {
+  const set = new Set();
+  const domains = process.env.REPLIT_DOMAINS;
+  if (domains) {
+    for (const d of domains.split(",")) {
+      const trimmed = d.trim();
+      if (trimmed && HOST_SYNTAX_RE.test(trimmed)) set.add(trimmed);
+    }
+  }
+  if (set.size === 0) {
+    set.add("localhost");
+    const p = process.env.PORT;
+    if (p && /^\d{1,5}$/.test(p)) set.add(`localhost:${p}`);
+  }
+  return set;
+}
+
+const ALLOWED_HOSTS = buildAllowedHosts();
+const DEFAULT_HOST = ALLOWED_HOSTS.values().next().value;
 
 function pickFirst(headerValue) {
   if (!headerValue) return undefined;
@@ -80,21 +103,21 @@ function pickFirst(headerValue) {
   return String(headerValue).split(",")[0].trim();
 }
 
-function fallbackHost() {
-  const domains = process.env.REPLIT_DOMAINS;
-  if (domains) {
-    const first = domains.split(",")[0].trim();
-    if (HOST_RE.test(first)) return first;
-  }
-  return "localhost";
-}
-
+// Resolve the host used in reflected URLs. X-Forwarded-Host is honored
+// only when its value is in the allowlist; otherwise it is ignored. The
+// raw Host header is treated the same way. This eliminates the trust
+// boundary problem where any attacker-supplied hostname (even one with
+// valid syntax like `evil.example`) could be reflected into the Expo
+// deep link or QR code.
 function safeHost(req) {
-  const candidate =
-    pickFirst(req.headers["x-forwarded-host"]) ||
-    pickFirst(req.headers["host"]);
-  if (candidate && HOST_RE.test(candidate)) return candidate;
-  return fallbackHost();
+  const candidates = [
+    pickFirst(req.headers["x-forwarded-host"]),
+    pickFirst(req.headers["host"]),
+  ];
+  for (const c of candidates) {
+    if (c && ALLOWED_HOSTS.has(c)) return c;
+  }
+  return DEFAULT_HOST;
 }
 
 function safeProto(req) {
@@ -127,22 +150,16 @@ function serveLandingPage(req, res, landingPageTemplate, appName) {
   const host = safeHost(req);
   const baseUrl = `${protocol}://${host}`;
 
-  // EXPS_URL_PLACEHOLDER is reflected in two contexts: an HTML attribute
-  // (href="exps://...") and a JS string literal (const deepLink = "...").
-  // Replace each occurrence with the appropriately-escaped value rather
-  // than a single global string substitution.
-  const expsAttr = escapeHtmlAttr(host);
-  const expsJs = escapeJsString(host);
-
+  // The host is reflected in two contexts in the template, each with
+  // its own dedicated placeholder so the substitution is deterministic
+  // and does not depend on parsing the surrounding HTML:
+  //   EXPS_URL_ATTR_PLACEHOLDER → HTML-attribute value (href="exps://…")
+  //   EXPS_URL_JS_PLACEHOLDER   → JS string literal in inline <script>
+  // Even though `host` is now allowlisted, we still escape per context
+  // as defense-in-depth.
   let html = landingPageTemplate;
-  html = html.replace(/exps:\/\/EXPS_URL_PLACEHOLDER/g, (match, offset, src) => {
-    // Cheap context detection: if the surrounding character is a double
-    // quote inside a <script> block, treat it as JS; otherwise HTML attr.
-    const beforeOffset = src.lastIndexOf("<script", offset);
-    const closeOffset = src.lastIndexOf("</script>", offset);
-    const inScript = beforeOffset !== -1 && beforeOffset > closeOffset;
-    return "exps://" + (inScript ? expsJs : expsAttr);
-  });
+  html = html.replace(/EXPS_URL_ATTR_PLACEHOLDER/g, escapeHtmlAttr(host));
+  html = html.replace(/EXPS_URL_JS_PLACEHOLDER/g, escapeJsString(host));
   html = html.replace(/BASE_URL_PLACEHOLDER/g, escapeHtmlAttr(baseUrl));
   html = html.replace(/APP_NAME_PLACEHOLDER/g, escapeHtmlAttr(appName));
 
