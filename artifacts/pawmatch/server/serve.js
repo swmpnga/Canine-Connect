@@ -65,19 +65,92 @@ function serveManifest(platform, res) {
   res.end(manifest);
 }
 
+// Strict hostname allowlist: letters, digits, dots, hyphens, optional :port.
+// Defends against Host / X-Forwarded-Host header injection that would
+// otherwise be reflected into the landing-page HTML and JS, enabling
+// reflected XSS and Expo deep-link spoofing. The first comma-separated
+// value of REPLIT_DOMAINS (set by the platform in production) is used as
+// the safe fallback when the request supplies a malformed or untrusted
+// host.
+const HOST_RE = /^[A-Za-z0-9.-]{1,253}(:\d{1,5})?$/;
+
+function pickFirst(headerValue) {
+  if (!headerValue) return undefined;
+  // Node may join multiple values with ", " for comma-headers.
+  return String(headerValue).split(",")[0].trim();
+}
+
+function fallbackHost() {
+  const domains = process.env.REPLIT_DOMAINS;
+  if (domains) {
+    const first = domains.split(",")[0].trim();
+    if (HOST_RE.test(first)) return first;
+  }
+  return "localhost";
+}
+
+function safeHost(req) {
+  const candidate =
+    pickFirst(req.headers["x-forwarded-host"]) ||
+    pickFirst(req.headers["host"]);
+  if (candidate && HOST_RE.test(candidate)) return candidate;
+  return fallbackHost();
+}
+
+function safeProto(req) {
+  const proto = pickFirst(req.headers["x-forwarded-proto"]);
+  if (proto === "http" || proto === "https") return proto;
+  return "https";
+}
+
+function escapeHtmlAttr(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function escapeJsString(value) {
+  // Conservative JS string-literal escape for values placed inside "..." in
+  // an inline <script>. Covers quote/backslash injection plus </script>
+  // sequence breakouts and line terminators.
+  return String(value).replace(/[\\"'\r\n\u2028\u2029<>&`]/g, (ch) => {
+    const code = ch.charCodeAt(0);
+    return "\\u" + code.toString(16).padStart(4, "0");
+  });
+}
+
 function serveLandingPage(req, res, landingPageTemplate, appName) {
-  const forwardedProto = req.headers["x-forwarded-proto"];
-  const protocol = forwardedProto || "https";
-  const host = req.headers["x-forwarded-host"] || req.headers["host"];
+  const protocol = safeProto(req);
+  const host = safeHost(req);
   const baseUrl = `${protocol}://${host}`;
-  const expsUrl = `${host}`;
 
-  const html = landingPageTemplate
-    .replace(/BASE_URL_PLACEHOLDER/g, baseUrl)
-    .replace(/EXPS_URL_PLACEHOLDER/g, expsUrl)
-    .replace(/APP_NAME_PLACEHOLDER/g, appName);
+  // EXPS_URL_PLACEHOLDER is reflected in two contexts: an HTML attribute
+  // (href="exps://...") and a JS string literal (const deepLink = "...").
+  // Replace each occurrence with the appropriately-escaped value rather
+  // than a single global string substitution.
+  const expsAttr = escapeHtmlAttr(host);
+  const expsJs = escapeJsString(host);
 
-  res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+  let html = landingPageTemplate;
+  html = html.replace(/exps:\/\/EXPS_URL_PLACEHOLDER/g, (match, offset, src) => {
+    // Cheap context detection: if the surrounding character is a double
+    // quote inside a <script> block, treat it as JS; otherwise HTML attr.
+    const beforeOffset = src.lastIndexOf("<script", offset);
+    const closeOffset = src.lastIndexOf("</script>", offset);
+    const inScript = beforeOffset !== -1 && beforeOffset > closeOffset;
+    return "exps://" + (inScript ? expsJs : expsAttr);
+  });
+  html = html.replace(/BASE_URL_PLACEHOLDER/g, escapeHtmlAttr(baseUrl));
+  html = html.replace(/APP_NAME_PLACEHOLDER/g, escapeHtmlAttr(appName));
+
+  res.writeHead(200, {
+    "content-type": "text/html; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "strict-origin-when-cross-origin",
+  });
   res.end(html);
 }
 
