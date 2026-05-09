@@ -22,7 +22,7 @@ This repository is a pnpm TypeScript monorepo with three relevant production sur
 ## Scan Anchors
 
 - **Production entry points:** `artifacts/api-server/src/index.ts`, `artifacts/api-server/src/app.ts`, `artifacts/pawmatch/server/serve.js`.
-- **Highest-risk code areas:** request header handling in `artifacts/pawmatch/server/serve.js`, future auth/header handling in `lib/api-client-react/src/custom-fetch.ts`, local PII persistence in `artifacts/pawmatch/context/AppContext.tsx`.
+- **Highest-risk code areas:** request header handling in `artifacts/pawmatch/server/serve.js` and `artifacts/pawmatch/server/templates/landing-page.html`, future auth/header handling in `lib/api-client-react/src/custom-fetch.ts`, local PII persistence in `artifacts/pawmatch/context/AppContext.tsx`.
 - **Public surfaces:** `/api/healthz`, PawMatch `/` landing page, `/manifest`, and static files under `static-build`.
 - **Authenticated/admin surfaces:** none currently implemented in production server code.
 - **Dev-only areas usually ignored:** `artifacts/mockup-sandbox/**`, `artifacts/pawmatch/scripts/build.js`, and other local build tooling unless production reachability is demonstrated.
@@ -35,7 +35,7 @@ The codebase currently has no production authentication flow on the deployed ser
 
 ### Tampering
 
-The public landing page and manifest server consume request headers and URL paths directly. Any value derived from `Host`, `X-Forwarded-*`, request paths, or future body/query input MUST be validated before it is reflected into HTML, JavaScript, redirects, deep links, or filesystem paths.
+The public landing page and manifest server consume request headers and URL paths directly. Any value derived from `Host`, `X-Forwarded-*`, request paths, or future body/query input MUST be validated before it is reflected into HTML, JavaScript, redirects, deep links, QR-code payloads, or filesystem paths. The landing-page template contains inline JavaScript and attribute sinks, so header-derived values require strict validation or context-appropriate escaping before template insertion.
 
 ### Information Disclosure
 
