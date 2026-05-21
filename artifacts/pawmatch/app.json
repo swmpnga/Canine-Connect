@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "PawMatch - Dating is the Fur Dogs",
-    "slug": "pawmatchdatingisthefurdogs",
+    "name": "PawMatch - Dating Fur Dogs",
+    "slug": "pawmatchdatingfurdogs",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "pawmatchdatingisthefurdogs",
+    "scheme": "pawmatchdatingfurdogs",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "splash": {
@@ -15,10 +15,10 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.pawmatchdatingisthefurdogs.app"
+      "bundleIdentifier": "com.pawmatchdatingfurdogs.app"
     },
     "android": {
-      "package": "com.pawmatchdatingisthefurdogs.app"
+      "package": "com.pawmatchdatingfurdogs.app"
     },
     "web": {
       "favicon": "./assets/images/icon.png"
