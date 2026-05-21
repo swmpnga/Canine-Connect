@@ -166,7 +166,10 @@ function serveLandingPage(req, res, landingPageTemplate, appName) {
   res.writeHead(200, {
     "content-type": "text/html; charset=utf-8",
     "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY",
     "referrer-policy": "strict-origin-when-cross-origin",
+    // The page embeds host-derived content; must not be stored in shared caches.
+    "cache-control": "no-store",
   });
   res.end(html);
 }
