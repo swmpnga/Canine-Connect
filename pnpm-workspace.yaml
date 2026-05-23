@@ -93,9 +93,16 @@ overrides:
   "yaml": "^2.8.4"
   # postcss vulnerability (GHSA-qx2v-qp2m-jg93) - fix: >=8.5.10
   "postcss": "^8.5.14"
-  # uuid vulnerability (GHSA-w5hq-g745-h8pq) - fix: >=10.0.0; v3 and v7 have no patch in-range
-  "uuid@^3": "^10.0.0"
-  "uuid@^7": "^10.0.0"
+  # uuid vulnerability (GHSA-w5hq-g745-h8pq) - fix: >=11.1.1; v3/v7/v10 have no patch in-range
+  "uuid@^3": "^11.1.1"
+  "uuid@^7": "^11.1.1"
+  "uuid@^10": "^11.1.1"
+  # ws uninitialized memory disclosure (GHSA-58qx-3vcg-4xpx) - fix: >=8.20.1
+  "ws@^8": "^8.20.1"
+  # brace-expansion large numeric range DoS (GHSA-jxxr-4gwj-5jf2) - fix: >=5.0.6
+  "brace-expansion@^5": "^5.0.6"
+  # qs DoS via stringify with null/undefined (GHSA-q8mj-m7cp-5q26) - fix: >=6.15.2
+  "qs": "^6.15.2"
   # replit uses linux-x64 only, we can exclude all other platforms
   "esbuild>@esbuild/darwin-arm64": "-"
   "esbuild>@esbuild/darwin-x64": "-"
