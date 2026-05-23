@@ -146,7 +146,11 @@ export function DogCard({
     ],
   };
 
-  const allPhotos = [dog.imageUri, ...(dog.photos ?? [])];
+  const allPhotos =
+    dog.photos && dog.photos.length > 0
+      ? [...dog.photos, dog.imageUri]
+      : [dog.imageUri];
+  const [coverUri, setCoverUri] = useState(allPhotos[0]);
 
   return (
     <>
@@ -156,7 +160,10 @@ export function DogCard({
       >
         <View>
           <Image
-            source={{ uri: dog.imageUri }}
+            source={{ uri: coverUri }}
+            onError={() => {
+              if (coverUri !== dog.imageUri) setCoverUri(dog.imageUri);
+            }}
             style={styles.image}
             resizeMode="cover"
           />
@@ -240,9 +247,18 @@ interface BackCardProps {
 
 export function BackCard({ dog }: BackCardProps) {
   const colors = useColors();
+  const backCover = dog.photos?.[0] ?? dog.imageUri;
+  const [backCoverUri, setBackCoverUri] = useState(backCover);
   return (
     <View style={[styles.card, styles.backCard, { backgroundColor: colors.card }]}>
-      <Image source={{ uri: dog.imageUri }} style={styles.image} resizeMode="cover" />
+      <Image
+        source={{ uri: backCoverUri }}
+        onError={() => {
+          if (backCoverUri !== dog.imageUri) setBackCoverUri(dog.imageUri);
+        }}
+        style={styles.image}
+        resizeMode="cover"
+      />
       <View style={[styles.info, { backgroundColor: colors.card }]}>
         <View style={styles.nameRow}>
           <Text style={[styles.name, { color: colors.foreground }]}>

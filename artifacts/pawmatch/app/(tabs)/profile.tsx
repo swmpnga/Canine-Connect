@@ -264,13 +264,21 @@ function SectionHeader({
 
 function MatchCard({ match }: { match: Match }) {
   const colors = useColors();
+  const preferred = match.dog.photos?.[0] ?? match.dog.imageUri;
+  const [cardImgUri, setCardImgUri] = useState(preferred);
   return (
     <TouchableOpacity
       style={[styles.dogCard, { backgroundColor: colors.card, borderColor: colors.border }]}
       onPress={() => router.push(`/chat/${match.id}`)}
       activeOpacity={0.75}
     >
-      <Image source={{ uri: match.dog.imageUri }} style={[styles.dogCardImage, styles.dogCardImageRounded]} />
+      <Image
+        source={{ uri: cardImgUri }}
+        onError={() => {
+          if (cardImgUri !== match.dog.imageUri) setCardImgUri(match.dog.imageUri);
+        }}
+        style={[styles.dogCardImage, styles.dogCardImageRounded]}
+      />
       {match.unread > 0 && (
         <View style={[styles.unreadDot, { backgroundColor: colors.primary }]}>
           <Text style={styles.unreadDotText}>{match.unread}</Text>
@@ -330,6 +338,9 @@ function LikeCard({ dog, onRetract }: { dog: DogProfile; onRetract: () => void }
     );
   };
 
+  const preferredLike = dog.photos?.[0] ?? dog.imageUri;
+  const [likeImgUri, setLikeImgUri] = useState(preferredLike);
+
   return (
     <TouchableOpacity
       style={[styles.dogCard, { backgroundColor: colors.card, borderColor: colors.border }]}
@@ -338,7 +349,10 @@ function LikeCard({ dog, onRetract }: { dog: DogProfile; onRetract: () => void }
       activeOpacity={0.85}
     >
       <Image
-        source={{ uri: dog.imageUri }}
+        source={{ uri: likeImgUri }}
+        onError={() => {
+          if (likeImgUri !== dog.imageUri) setLikeImgUri(dog.imageUri);
+        }}
         style={[styles.dogCardImage, styles.dogCardImageRounded]}
       />
       <View style={[styles.likeBadge, { backgroundColor: colors.primary }]}>

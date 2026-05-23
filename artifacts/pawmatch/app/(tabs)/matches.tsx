@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
-import React from "react";
+import React, { useState } from "react";
 import {
   FlatList,
   Image,
@@ -11,8 +11,22 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useApp, type Match } from "@/context/AppContext";
+import { useApp, type DogProfile, type Match } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
+
+function MatchAvatar({ dog, style }: { dog: DogProfile; style: object }) {
+  const preferred = dog.photos?.[0] ?? dog.imageUri;
+  const [uri, setUri] = useState(preferred);
+  return (
+    <Image
+      source={{ uri }}
+      onError={() => {
+        if (uri !== dog.imageUri) setUri(dog.imageUri);
+      }}
+      style={style}
+    />
+  );
+}
 
 export default function MatchesScreen() {
   const colors = useColors();
@@ -28,7 +42,7 @@ export default function MatchesScreen() {
       activeOpacity={0.7}
     >
       <View style={[styles.avatarWrapper, { borderColor: colors.primary }]}>
-        <Image source={{ uri: item.dog.imageUri }} style={styles.avatar} />
+        <MatchAvatar dog={item.dog} style={styles.avatar} />
         {item.unread > 0 && (
           <View style={[styles.unreadBadge, { backgroundColor: colors.primary }]}>
             <Text style={styles.unreadText}>{item.unread}</Text>
