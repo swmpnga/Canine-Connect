@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Image,
   Modal,
@@ -43,8 +43,16 @@ export function DogProfileSheet({
   const { matches, messages } = useApp();
   const acted = readOnly || isLiked || isDisliked || isMatched;
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [heroUri, setHeroUri] = useState(dog?.photos?.[0] ?? dog?.imageUri ?? "");
+  useEffect(() => {
+    setHeroUri(dog?.photos?.[0] ?? dog?.imageUri ?? "");
+  }, [dog?.id, dog?.photos, dog?.imageUri]);
 
-  const allPhotos = dog ? [dog.imageUri, ...(dog.photos ?? [])] : [];
+  const allPhotos = dog
+    ? dog.photos && dog.photos.length > 0
+      ? [...dog.photos, dog.imageUri]
+      : [dog.imageUri]
+    : [];
 
   const match = dog ? matches.find((m) => m.dog.id === dog.id) : undefined;
   const matchMessages = match ? messages[match.id] || [] : [];
@@ -75,7 +83,10 @@ export function DogProfileSheet({
                 onPress={() => setLightboxIndex(0)}
               >
                 <Image
-                  source={{ uri: dog.imageUri }}
+                  source={{ uri: heroUri }}
+                  onError={() => {
+                    if (heroUri !== dog.imageUri) setHeroUri(dog.imageUri);
+                  }}
                   style={styles.sheetPhoto}
                   resizeMode="cover"
                 />

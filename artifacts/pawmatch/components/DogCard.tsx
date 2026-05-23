@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Animated,
   Dimensions,
@@ -247,8 +247,10 @@ interface BackCardProps {
 
 export function BackCard({ dog }: BackCardProps) {
   const colors = useColors();
-  const backCover = dog.photos?.[0] ?? dog.imageUri;
-  const [backCoverUri, setBackCoverUri] = useState(backCover);
+  const [backCoverUri, setBackCoverUri] = useState(dog.photos?.[0] ?? dog.imageUri);
+  useEffect(() => {
+    setBackCoverUri(dog.photos?.[0] ?? dog.imageUri);
+  }, [dog.id, dog.photos, dog.imageUri]);
   return (
     <View style={[styles.card, styles.backCard, { backgroundColor: colors.card }]}>
       <Image
