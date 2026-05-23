@@ -129,6 +129,11 @@ function DraggableGalleryItem({
     <GestureDetector gesture={pan}>
       <Animated.View style={[styles.galleryThumbWrapper, animatedStyle]}>
         <Image source={{ uri }} style={styles.galleryThumb} />
+        {index === 0 && (
+          <View style={styles.coverBadge}>
+            <Text style={styles.coverBadgeText}>1st</Text>
+          </View>
+        )}
         {editing && (
           <>
             <TouchableOpacity
@@ -588,19 +593,25 @@ export default function ProfileScreen() {
                       key={`${uri}-${idx}`}
                       activeOpacity={0.85}
                       onPress={() => setLightboxIndex(idx + galleryBase)}
+                      style={{ position: "relative" }}
                     >
                       <Image
                         source={{ uri }}
                         style={styles.viewGalleryPhoto}
                         resizeMode="cover"
                       />
+                      {idx === 0 && (
+                        <View style={styles.viewCoverBadge}>
+                          <Text style={styles.viewCoverBadgeText}>Shown First</Text>
+                        </View>
+                      )}
                     </TouchableOpacity>
                   ))}
                 </ScrollView>
               )}
               {editing && galleryPhotos.length > 1 && (
                 <Text style={[styles.dragHint, { color: colors.mutedForeground }]}>
-                  Hold &amp; drag a photo to reorder
+                  Hold &amp; drag to reorder · First shows first in your profile
                 </Text>
               )}
             </>
@@ -1028,6 +1039,37 @@ const styles = StyleSheet.create({
     textAlign: "center",
     opacity: 0.6,
     marginTop: -2,
+  },
+
+  coverBadge: {
+    position: "absolute",
+    bottom: 4,
+    left: 4,
+    backgroundColor: "rgba(255,107,107,0.88)",
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: 5,
+  },
+  coverBadgeText: {
+    color: "white",
+    fontSize: 9,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 0.3,
+  },
+
+  viewCoverBadge: {
+    position: "absolute",
+    bottom: 8,
+    left: 8,
+    backgroundColor: "rgba(255,107,107,0.88)",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  viewCoverBadgeText: {
+    color: "white",
+    fontSize: 11,
+    fontFamily: "Inter_700Bold",
   },
 
   galleryAddThumb: {
