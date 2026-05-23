@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import React, { useState } from "react";
@@ -7,13 +8,20 @@ import {
   Image,
   Platform,
   ScrollView,
-  ScrollView as HScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  runOnJS,
+  type SharedValue,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SAMPLE_DOGS, useApp, type DogProfile, type Match } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
@@ -24,6 +32,185 @@ const TAGS = [
   "Loves Water", "Good with Kids", "Vaccinated", "Neutered/Spayed",
   "Trained", "Loves Fetch", "Hiker", "Couch Potato", "Social Butterfly",
 ];
+
+const GALLERY_THUMB_W = 110;
+const GALLERY_THUMB_H = 82;
+const GALLERY_GAP = 10;
+const GALLERY_STEP = GALLERY_THUMB_W + GALLERY_GAP;
+
+// ─── Draggable gallery item ────────────────────────────────────────────────
+
+function DraggableGalleryItem({
+  uri,
+  index,
+  total,
+  editing,
+  dragIndex,
+  dragOffsetX,
+  onRemove,
+  onDragEnd,
+  colors,
+}: {
+  uri: string;
+  index: number;
+  total: number;
+  editing: boolean;
+  dragIndex: SharedValue<number>;
+  dragOffsetX: SharedValue<number>;
+  onRemove: () => void;
+  onDragEnd: (from: number, to: number) => void;
+  colors: ReturnType<typeof useColors>;
+}) {
+  const triggerHaptic = () =>
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+  const pan = Gesture.Pan()
+    .activateAfterLongPress(320)
+    .onStart(() => {
+      "worklet";
+      dragIndex.value = index;
+      dragOffsetX.value = 0;
+      runOnJS(triggerHaptic)();
+    })
+    .onUpdate((e) => {
+      "worklet";
+      if (dragIndex.value === index) {
+        dragOffsetX.value = e.translationX;
+      }
+    })
+    .onEnd(() => {
+      "worklet";
+      if (dragIndex.value === index) {
+        const raw = index + dragOffsetX.value / GALLERY_STEP;
+        const to = Math.max(0, Math.min(total - 1, Math.round(raw)));
+        runOnJS(onDragEnd)(index, to);
+        dragIndex.value = -1;
+        dragOffsetX.value = 0;
+      }
+    })
+    .onFinalize(() => {
+      "worklet";
+      if (dragIndex.value === index) {
+        dragIndex.value = -1;
+        dragOffsetX.value = 0;
+      }
+    });
+
+  const animatedStyle = useAnimatedStyle(() => {
+    const active = dragIndex.value === index;
+    let tx = 0;
+
+    if (active) {
+      tx = dragOffsetX.value;
+    } else if (dragIndex.value !== -1) {
+      const from = dragIndex.value;
+      const raw = from + dragOffsetX.value / GALLERY_STEP;
+      const target = Math.max(0, Math.min(total - 1, Math.round(raw)));
+      if (from < target && index > from && index <= target) {
+        tx = -GALLERY_STEP;
+      } else if (from > target && index < from && index >= target) {
+        tx = GALLERY_STEP;
+      }
+    }
+
+    return {
+      transform: [
+        { translateX: active ? tx : withSpring(tx, { damping: 20, stiffness: 220 }) },
+        { scale: withSpring(active ? 1.07 : 1, { damping: 14, stiffness: 200 }) },
+      ],
+      zIndex: active ? 10 : 1,
+      opacity: active ? 0.82 : 1,
+    };
+  });
+
+  return (
+    <GestureDetector gesture={pan}>
+      <Animated.View style={[styles.galleryThumbWrapper, animatedStyle]}>
+        <Image source={{ uri }} style={styles.galleryThumb} />
+        {editing && (
+          <>
+            <TouchableOpacity
+              style={[styles.galleryRemoveBtn, { backgroundColor: colors.primary }]}
+              onPress={onRemove}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Feather name="x" size={10} color="white" />
+            </TouchableOpacity>
+            {total > 1 && (
+              <View style={styles.dragHandle}>
+                <Feather name="menu" size={10} color="white" />
+              </View>
+            )}
+          </>
+        )}
+      </Animated.View>
+    </GestureDetector>
+  );
+}
+
+// ─── Draggable gallery container ───────────────────────────────────────────
+
+function DraggableGallery({
+  photos,
+  editing,
+  onReorder,
+  onRemove,
+  onAdd,
+  colors,
+}: {
+  photos: string[];
+  editing: boolean;
+  onReorder: (next: string[]) => void;
+  onRemove: (index: number) => void;
+  onAdd: () => void;
+  colors: ReturnType<typeof useColors>;
+}) {
+  const dragIndex = useSharedValue(-1);
+  const dragOffsetX = useSharedValue(0);
+
+  const handleDragEnd = (from: number, to: number) => {
+    if (from === to) return;
+    const next = [...photos];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    onReorder(next);
+  };
+
+  return (
+    <View style={styles.galleryRow}>
+      {photos.map((uri, idx) => (
+        <DraggableGalleryItem
+          key={idx}
+          uri={uri}
+          index={idx}
+          total={photos.length}
+          editing={editing}
+          dragIndex={dragIndex}
+          dragOffsetX={dragOffsetX}
+          onRemove={() => onRemove(idx)}
+          onDragEnd={handleDragEnd}
+          colors={colors}
+        />
+      ))}
+      {editing && photos.length < 3 && (
+        <TouchableOpacity
+          style={[
+            styles.galleryAddThumb,
+            { backgroundColor: colors.secondary, borderColor: colors.border },
+          ]}
+          onPress={onAdd}
+        >
+          <Feather name="plus" size={24} color={colors.primary} />
+          <Text style={[styles.galleryAddThumbText, { color: colors.mutedForeground }]}>
+            Add photo
+          </Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+}
+
+// ─── Shared sub-components ─────────────────────────────────────────────────
 
 function SectionHeader({
   title,
@@ -143,7 +330,6 @@ function LikeCard({ dog, onRetract }: { dog: DogProfile; onRetract: () => void }
       delayLongPress={400}
       activeOpacity={0.85}
     >
-      {/* Image with manual border radius so we don't need overflow:hidden on the card */}
       <Image
         source={{ uri: dog.imageUri }}
         style={[styles.dogCardImage, styles.dogCardImageRounded]}
@@ -151,7 +337,6 @@ function LikeCard({ dog, onRetract }: { dog: DogProfile; onRetract: () => void }
       <View style={[styles.likeBadge, { backgroundColor: colors.primary }]}>
         <Feather name="heart" size={10} color="white" />
       </View>
-      {/* Info — in normal flow */}
       <View style={styles.dogCardInfo}>
         <Text style={[styles.dogCardName, { color: colors.foreground }]} numberOfLines={1}>
           {dog.name}
@@ -166,7 +351,6 @@ function LikeCard({ dog, onRetract }: { dog: DogProfile; onRetract: () => void }
           Hold for options
         </Text>
       </View>
-      {/* X button — LAST child so it sits on top in z-order */}
       <TouchableOpacity
         style={[styles.retractBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
         onPress={confirmRetract}
@@ -177,6 +361,8 @@ function LikeCard({ dog, onRetract }: { dog: DogProfile; onRetract: () => void }
     </TouchableOpacity>
   );
 }
+
+// ─── Main screen ───────────────────────────────────────────────────────────
 
 export default function ProfileScreen() {
   const colors = useColors();
@@ -193,7 +379,6 @@ export default function ProfileScreen() {
 
   const paddingTop = insets.top + (Platform.OS === "web" ? 67 : 0) + 8;
 
-  // Dogs that were liked but haven't matched yet
   const likedDogs = SAMPLE_DOGS.filter(
     (d) =>
       likedIds.has(d.id) && !matches.some((m) => m.dog.id === d.id)
@@ -342,38 +527,23 @@ export default function ProfileScreen() {
               </Text>
             )}
           </View>
+
           {galleryPhotos.length > 0 ? (
-            <HScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.galleryScroll}
-            >
-              {galleryPhotos.map((uri, idx) => (
-                <View key={idx} style={styles.galleryThumbWrapper}>
-                  <Image source={{ uri }} style={styles.galleryThumb} />
-                  {editing && (
-                    <TouchableOpacity
-                      style={[styles.galleryRemoveBtn, { backgroundColor: colors.primary }]}
-                      onPress={() => removeGalleryPhoto(idx)}
-                      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                    >
-                      <Feather name="x" size={10} color="white" />
-                    </TouchableOpacity>
-                  )}
-                </View>
-              ))}
-              {editing && galleryPhotos.length < 3 && (
-                <TouchableOpacity
-                  style={[styles.galleryAddThumb, { backgroundColor: colors.secondary, borderColor: colors.border }]}
-                  onPress={pickGalleryPhoto}
-                >
-                  <Feather name="plus" size={24} color={colors.primary} />
-                  <Text style={[styles.galleryAddThumbText, { color: colors.mutedForeground }]}>
-                    Add photo
-                  </Text>
-                </TouchableOpacity>
+            <>
+              <DraggableGallery
+                photos={galleryPhotos}
+                editing={editing}
+                onReorder={setGalleryPhotos}
+                onRemove={removeGalleryPhoto}
+                onAdd={pickGalleryPhoto}
+                colors={colors}
+              />
+              {editing && galleryPhotos.length > 1 && (
+                <Text style={[styles.dragHint, { color: colors.mutedForeground }]}>
+                  Hold &amp; drag a photo to reorder
+                </Text>
               )}
-            </HScrollView>
+            </>
           ) : (
             <TouchableOpacity
               style={[styles.galleryEmptyBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
@@ -598,7 +768,6 @@ const styles = StyleSheet.create({
   statNum: { fontSize: 18, fontFamily: "Inter_700Bold" },
   statLbl: { fontSize: 12, fontFamily: "Inter_400Regular" },
 
-  // Section header (collapsible)
   sectionHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -624,7 +793,6 @@ const styles = StyleSheet.create({
   },
   countBadgeText: { fontSize: 11, fontFamily: "Inter_700Bold", color: "white" },
 
-  // Dog cards grid
   cardGrid: { paddingTop: 8, gap: 8 },
 
   dogCard: {
@@ -709,7 +877,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
 
-  // About / Personality sections
   section: {
     padding: 16,
     borderRadius: 16,
@@ -717,7 +884,6 @@ const styles = StyleSheet.create({
     gap: 10,
   },
 
-  // Photo gallery
   gallerySectionHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -734,9 +900,18 @@ const styles = StyleSheet.create({
     marginLeft: "auto",
   },
   galleryAddBtnText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
-  galleryScroll: { gap: 10, paddingBottom: 2 },
+
+  galleryRow: {
+    flexDirection: "row",
+    gap: GALLERY_GAP,
+    flexWrap: "wrap",
+  },
   galleryThumbWrapper: { position: "relative" },
-  galleryThumb: { width: 110, height: 82, borderRadius: 10 },
+  galleryThumb: {
+    width: GALLERY_THUMB_W,
+    height: GALLERY_THUMB_H,
+    borderRadius: 10,
+  },
   galleryRemoveBtn: {
     position: "absolute",
     top: -6,
@@ -747,9 +922,29 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
+  dragHandle: {
+    position: "absolute",
+    bottom: 4,
+    left: "50%",
+    marginLeft: -12,
+    width: 24,
+    height: 16,
+    borderRadius: 4,
+    backgroundColor: "rgba(0,0,0,0.35)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  dragHint: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    textAlign: "center",
+    opacity: 0.6,
+    marginTop: -2,
+  },
+
   galleryAddThumb: {
-    width: 110,
-    height: 82,
+    width: GALLERY_THUMB_W,
+    height: GALLERY_THUMB_H,
     borderRadius: 10,
     borderWidth: 1.5,
     borderStyle: "dashed",
