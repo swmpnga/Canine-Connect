@@ -23,7 +23,9 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { SAMPLE_DOGS, useApp, type DogProfile, type Match } from "@/context/AppContext";
+import { PhotoLightbox } from "@/components/PhotoLightbox";
+import { DogProfileSheet } from "@/components/DogProfileSheet";
+import { SAMPLE_DOGS, useApp, type DogProfile, type MyDog, type Match } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
 import { formatMiles, getDogDistance } from "@/lib/geo";
 
@@ -376,6 +378,30 @@ export default function ProfileScreen() {
   const [tags, setTags] = useState<string[]>(myDog?.tags || []);
   const [imageUri, setImageUri] = useState<string | null>(myDog?.imageUri || null);
   const [galleryPhotos, setGalleryPhotos] = useState<string[]>(myDog?.photos || []);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+
+  const allPhotos = [
+    ...(imageUri ? [imageUri] : []),
+    ...galleryPhotos,
+  ];
+  const galleryBase = imageUri ? 1 : 0;
+
+  const myDogAsProfile = (dog: MyDog): DogProfile | null => {
+    if (!dog.imageUri) return null;
+    return {
+      id: "my-dog",
+      name: dog.name,
+      breed: dog.breed,
+      age: dog.age,
+      bio: dog.bio,
+      imageUri: dog.imageUri,
+      distance: 0,
+      tags: dog.tags,
+      ownerName: dog.ownerName,
+      photos: dog.photos,
+    };
+  };
 
   const paddingTop = insets.top + (Platform.OS === "web" ? 67 : 0) + 8;
 
@@ -478,8 +504,9 @@ export default function ProfileScreen() {
       {/* Dog photo + name */}
       <View style={styles.profileCard}>
         <TouchableOpacity
-          onPress={editing ? pickImage : undefined}
+          onPress={editing ? pickImage : (imageUri ? () => setLightboxIndex(0) : undefined)}
           style={styles.avatarContainer}
+          activeOpacity={editing || imageUri ? 0.8 : 1}
         >
           {imageUri ? (
             <Image source={{ uri: imageUri }} style={styles.avatar} />
@@ -501,6 +528,17 @@ export default function ProfileScreen() {
         <Text style={[styles.ownerText, { color: colors.mutedForeground }]}>
           Owner: {myDog.ownerName}
         </Text>
+        {!editing && imageUri && (
+          <TouchableOpacity
+            style={[styles.previewBtn, { borderColor: colors.border }]}
+            onPress={() => setPreviewOpen(true)}
+            activeOpacity={0.7}
+          >
+            <Text style={[styles.previewBtnText, { color: colors.primary }]}>
+              👀 Preview profile
+            </Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* Photo gallery */}
@@ -530,14 +568,36 @@ export default function ProfileScreen() {
 
           {galleryPhotos.length > 0 ? (
             <>
-              <DraggableGallery
-                photos={galleryPhotos}
-                editing={editing}
-                onReorder={setGalleryPhotos}
-                onRemove={removeGalleryPhoto}
-                onAdd={pickGalleryPhoto}
-                colors={colors}
-              />
+              {editing ? (
+                <DraggableGallery
+                  photos={galleryPhotos}
+                  editing={editing}
+                  onReorder={setGalleryPhotos}
+                  onRemove={removeGalleryPhoto}
+                  onAdd={pickGalleryPhoto}
+                  colors={colors}
+                />
+              ) : (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.viewGalleryRow}
+                >
+                  {galleryPhotos.map((uri, idx) => (
+                    <TouchableOpacity
+                      key={`${uri}-${idx}`}
+                      activeOpacity={0.85}
+                      onPress={() => setLightboxIndex(idx + galleryBase)}
+                    >
+                      <Image
+                        source={{ uri }}
+                        style={styles.viewGalleryPhoto}
+                        resizeMode="cover"
+                      />
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              )}
               {editing && galleryPhotos.length > 1 && (
                 <Text style={[styles.dragHint, { color: colors.mutedForeground }]}>
                   Hold &amp; drag a photo to reorder
@@ -702,6 +762,26 @@ export default function ProfileScreen() {
               )}
         </View>
       </View>
+      {lightboxIndex !== null && allPhotos.length > 0 && (
+        <PhotoLightbox
+          photos={allPhotos}
+          initialIndex={Math.min(lightboxIndex, allPhotos.length - 1)}
+          onClose={() => setLightboxIndex(null)}
+        />
+      )}
+      {previewOpen && myDog && myDogAsProfile(myDog) && (
+        <DogProfileSheet
+          dog={myDogAsProfile(myDog)}
+          distance={0}
+          isLiked={false}
+          isDisliked={false}
+          isMatched={false}
+          onClose={() => setPreviewOpen(false)}
+          onLike={() => {}}
+          onPass={() => {}}
+          readOnly
+        />
+      )}
     </ScrollView>
   );
 }
@@ -753,6 +833,14 @@ const styles = StyleSheet.create({
   dogName: { fontSize: 22, fontFamily: "Inter_700Bold" },
   dogBreed: { fontSize: 14, fontFamily: "Inter_400Regular" },
   ownerText: { fontSize: 13, fontFamily: "Inter_400Regular" },
+  previewBtn: {
+    marginTop: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 7,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  previewBtnText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
 
   statsRow: { flexDirection: "row", gap: 10 },
   statPill: {
@@ -953,6 +1041,14 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   galleryAddThumbText: { fontSize: 11, fontFamily: "Inter_400Regular" },
+  viewGalleryRow: { gap: 10, paddingRight: 4 },
+  viewGalleryPhoto: {
+    width: 140,
+    height: 180,
+    borderRadius: 14,
+    backgroundColor: "#0001",
+  },
+
   galleryEmptyBtn: {
     flexDirection: "row",
     alignItems: "center",
