@@ -89,6 +89,7 @@ interface AppContextType {
   likeDog: (dog: DogProfile) => Promise<boolean>;
   dislikeDog: (dog: DogProfile) => void;
   unlikeDog: (dog: DogProfile) => Promise<void>;
+  undislikeDog: (dog: DogProfile) => Promise<void>;
   sendMessage: (matchId: string, text: string) => void;
   isOnboarded: boolean;
   setIsOnboarded: (v: boolean) => void;
@@ -381,6 +382,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [likedIds]
   );
 
+  const undislikeDog = useCallback(
+    async (dog: DogProfile) => {
+      const newDisliked = new Set(dislikedIds);
+      newDisliked.delete(dog.id);
+      setDislikedIds(newDisliked);
+      await AsyncStorage.setItem("dislikedIds", JSON.stringify([...newDisliked]));
+    },
+    [dislikedIds]
+  );
+
   const sendMessage = useCallback(
     async (matchId: string, text: string) => {
       const newMsg: Message = {
@@ -455,6 +466,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         likeDog,
         dislikeDog,
         unlikeDog,
+        undislikeDog,
         sendMessage,
         isOnboarded,
         setIsOnboarded,

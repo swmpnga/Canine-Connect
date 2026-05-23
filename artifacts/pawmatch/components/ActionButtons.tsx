@@ -5,54 +5,76 @@ import { StyleSheet, TouchableOpacity, View } from "react-native";
 import { useColors } from "@/hooks/useColors";
 
 interface ActionButtonsProps {
-  onDislike: () => void;
-  onSuperLike: () => void;
-  onLike: () => void;
+  onDislike?: () => void;
+  onSuperLike?: () => void;
+  onLike?: () => void;
+  onUndo?: () => void;
 }
 
-export function ActionButtons({ onDislike, onSuperLike, onLike }: ActionButtonsProps) {
+export function ActionButtons({ onDislike, onSuperLike, onLike, onUndo }: ActionButtonsProps) {
   const colors = useColors();
 
   const handleDislike = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    onDislike();
+    onDislike?.();
   };
 
   const handleSuperLike = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-    onSuperLike();
+    onSuperLike?.();
   };
 
   const handleLike = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    onLike();
+    onLike?.();
+  };
+
+  const handleUndo = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    onUndo?.();
   };
 
   return (
     <View style={styles.container}>
-      <TouchableOpacity
-        style={[styles.button, styles.dislikeBtn, { backgroundColor: colors.card }]}
-        onPress={handleDislike}
-        activeOpacity={0.7}
-      >
-        <Feather name="x" size={28} color={colors.mutedForeground} />
-      </TouchableOpacity>
+      {onDislike && (
+        <TouchableOpacity
+          style={[styles.button, styles.dislikeBtn, { backgroundColor: colors.card }]}
+          onPress={handleDislike}
+          activeOpacity={0.7}
+        >
+          <Feather name="x" size={28} color={colors.mutedForeground} />
+        </TouchableOpacity>
+      )}
 
-      <TouchableOpacity
-        style={[styles.button, styles.superlikeBtn, { backgroundColor: colors.card }]}
-        onPress={handleSuperLike}
-        activeOpacity={0.7}
-      >
-        <Feather name="star" size={22} color="#4B9EFF" />
-      </TouchableOpacity>
+      {onSuperLike && (
+        <TouchableOpacity
+          style={[styles.button, styles.superlikeBtn, { backgroundColor: colors.card }]}
+          onPress={handleSuperLike}
+          activeOpacity={0.7}
+        >
+          <Feather name="star" size={22} color="#4B9EFF" />
+        </TouchableOpacity>
+      )}
 
-      <TouchableOpacity
-        style={[styles.button, styles.likeBtn, { backgroundColor: colors.primary }]}
-        onPress={handleLike}
-        activeOpacity={0.7}
-      >
-        <Feather name="heart" size={28} color="white" />
-      </TouchableOpacity>
+      {onLike && (
+        <TouchableOpacity
+          style={[styles.button, styles.likeBtn, { backgroundColor: colors.primary }]}
+          onPress={handleLike}
+          activeOpacity={0.7}
+        >
+          <Feather name="heart" size={28} color="white" />
+        </TouchableOpacity>
+      )}
+
+      {onUndo && (
+        <TouchableOpacity
+          style={[styles.button, styles.undoBtn, { backgroundColor: colors.card }]}
+          onPress={handleUndo}
+          activeOpacity={0.7}
+        >
+          <Feather name="rotate-ccw" size={20} color={colors.mutedForeground} />
+        </TouchableOpacity>
+      )}
     </View>
   );
 }
@@ -88,5 +110,10 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
+  },
+  undoBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
   },
 });

@@ -43,6 +43,8 @@ export default function DiscoverScreen() {
     dislikedIds,
     likeDog,
     dislikeDog,
+    unlikeDog,
+    undislikeDog,
     myDog,
     matches,
     filters,
@@ -52,6 +54,10 @@ export default function DiscoverScreen() {
 
   const [deck, setDeck] = useState<DogProfile[]>([]);
   const [filtersVisible, setFiltersVisible] = useState(false);
+  const [lastSwiped, setLastSwiped] = useState<{
+    dog: DogProfile;
+    type: "like" | "dislike" | "superlike";
+  } | null>(null);
   const [matchModal, setMatchModal] = useState<{
     visible: boolean;
     dog: DogProfile | null;
@@ -81,6 +87,7 @@ export default function DiscoverScreen() {
   const handleSwipeRight = useCallback(
     async (dog: DogProfile) => {
       setDeck((prev) => prev.filter((d) => d.id !== dog.id));
+      setLastSwiped({ dog, type: "like" });
       const isMatch = await likeDog(dog);
       if (isMatch) {
         setTimeout(() => setMatchModal({ visible: true, dog }), 300);
@@ -92,6 +99,7 @@ export default function DiscoverScreen() {
   const handleSwipeLeft = useCallback(
     (dog: DogProfile) => {
       setDeck((prev) => prev.filter((d) => d.id !== dog.id));
+      setLastSwiped({ dog, type: "dislike" });
       dislikeDog(dog);
     },
     [dislikeDog]
@@ -100,11 +108,24 @@ export default function DiscoverScreen() {
   const handleSuperLike = useCallback(
     async (dog: DogProfile) => {
       setDeck((prev) => prev.filter((d) => d.id !== dog.id));
+      setLastSwiped({ dog, type: "superlike" });
       await likeDog(dog);
       setTimeout(() => setMatchModal({ visible: true, dog }), 300);
     },
     [likeDog]
   );
+
+  const handleUndo = useCallback(async () => {
+    if (!lastSwiped) return;
+    const { dog, type } = lastSwiped;
+    setLastSwiped(null);
+    if (type === "dislike") {
+      await undislikeDog(dog);
+    } else {
+      await unlikeDog(dog);
+    }
+    setDeck((prev) => [...prev, dog]);
+  }, [lastSwiped, unlikeDog, undislikeDog]);
 
   const handleMessage = () => {
     setMatchModal({ visible: false, dog: null });
@@ -263,11 +284,12 @@ export default function DiscoverScreen() {
         )}
       </View>
 
-      {deck.length > 0 && topDog && (
+      {(topDog || lastSwiped) && (
         <ActionButtons
-          onDislike={() => { triggerEffect("leash"); handleSwipeLeft(topDog); }}
-          onSuperLike={() => { triggerEffect("bones"); handleSuperLike(topDog); }}
-          onLike={() => { triggerEffect("hearts"); handleSwipeRight(topDog); }}
+          onDislike={topDog ? () => { triggerEffect("leash"); handleSwipeLeft(topDog); } : undefined}
+          onSuperLike={topDog ? () => { triggerEffect("bones"); handleSuperLike(topDog); } : undefined}
+          onLike={topDog ? () => { triggerEffect("hearts"); handleSwipeRight(topDog); } : undefined}
+          onUndo={lastSwiped ? handleUndo : undefined}
         />
       )}
 
