@@ -76,6 +76,7 @@ export interface MyDog {
   imageUri: string | null;
   ownerName: string;
   tags: string[];
+  photos?: string[];
 }
 
 interface AppContextType {

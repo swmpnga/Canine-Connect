@@ -7,6 +7,7 @@ import {
   Image,
   Platform,
   ScrollView,
+  ScrollView as HScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -188,6 +189,7 @@ export default function ProfileScreen() {
   const [bio, setBio] = useState(myDog?.bio || "");
   const [tags, setTags] = useState<string[]>(myDog?.tags || []);
   const [imageUri, setImageUri] = useState<string | null>(myDog?.imageUri || null);
+  const [galleryPhotos, setGalleryPhotos] = useState<string[]>(myDog?.photos || []);
 
   const paddingTop = insets.top + (Platform.OS === "web" ? 67 : 0) + 8;
 
@@ -217,9 +219,33 @@ export default function ProfileScreen() {
     }
   };
 
+  const pickGalleryPhoto = async () => {
+    if (galleryPhotos.length >= 3) return;
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [4, 3],
+      quality: 0.8,
+    });
+    if (!result.canceled) {
+      setGalleryPhotos((prev) => [...prev, result.assets[0].uri]);
+    }
+  };
+
+  const removeGalleryPhoto = (index: number) => {
+    Alert.alert("Remove Photo", "Remove this photo from your gallery?", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Remove",
+        style: "destructive",
+        onPress: () => setGalleryPhotos((prev) => prev.filter((_, i) => i !== index)),
+      },
+    ]);
+  };
+
   const handleSave = async () => {
     if (!myDog) return;
-    await setMyDog({ ...myDog, bio, tags, imageUri });
+    await setMyDog({ ...myDog, bio, tags, imageUri, photos: galleryPhotos.length > 0 ? galleryPhotos : undefined });
     setEditing(false);
     Alert.alert("Saved!", "Your dog's profile has been updated.");
   };
@@ -291,6 +317,76 @@ export default function ProfileScreen() {
           Owner: {myDog.ownerName}
         </Text>
       </View>
+
+      {/* Photo gallery */}
+      {(galleryPhotos.length > 0 || editing) && (
+        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={styles.gallerySectionHeader}>
+            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
+              More Photos
+            </Text>
+            {editing && galleryPhotos.length < 3 && (
+              <TouchableOpacity
+                style={[styles.galleryAddBtn, { backgroundColor: colors.primary }]}
+                onPress={pickGalleryPhoto}
+              >
+                <Feather name="plus" size={14} color={colors.primaryForeground} />
+                <Text style={[styles.galleryAddBtnText, { color: colors.primaryForeground }]}>
+                  Add
+                </Text>
+              </TouchableOpacity>
+            )}
+            {editing && (
+              <Text style={[styles.galleryCount, { color: colors.mutedForeground }]}>
+                {galleryPhotos.length}/3
+              </Text>
+            )}
+          </View>
+          {galleryPhotos.length > 0 ? (
+            <HScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.galleryScroll}
+            >
+              {galleryPhotos.map((uri, idx) => (
+                <View key={idx} style={styles.galleryThumbWrapper}>
+                  <Image source={{ uri }} style={styles.galleryThumb} />
+                  {editing && (
+                    <TouchableOpacity
+                      style={[styles.galleryRemoveBtn, { backgroundColor: colors.primary }]}
+                      onPress={() => removeGalleryPhoto(idx)}
+                      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                    >
+                      <Feather name="x" size={10} color="white" />
+                    </TouchableOpacity>
+                  )}
+                </View>
+              ))}
+              {editing && galleryPhotos.length < 3 && (
+                <TouchableOpacity
+                  style={[styles.galleryAddThumb, { backgroundColor: colors.secondary, borderColor: colors.border }]}
+                  onPress={pickGalleryPhoto}
+                >
+                  <Feather name="plus" size={24} color={colors.primary} />
+                  <Text style={[styles.galleryAddThumbText, { color: colors.mutedForeground }]}>
+                    Add photo
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </HScrollView>
+          ) : (
+            <TouchableOpacity
+              style={[styles.galleryEmptyBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
+              onPress={pickGalleryPhoto}
+            >
+              <Feather name="image" size={22} color={colors.primary} />
+              <Text style={[styles.galleryEmptyText, { color: colors.mutedForeground }]}>
+                Add up to 3 extra photos
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
 
       {/* Quick stats strip */}
       <View style={styles.statsRow}>
@@ -620,6 +716,59 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     gap: 10,
   },
+
+  // Photo gallery
+  gallerySectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  galleryCount: { fontSize: 13, fontFamily: "Inter_400Regular", marginLeft: "auto" },
+  galleryAddBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    marginLeft: "auto",
+  },
+  galleryAddBtnText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
+  galleryScroll: { gap: 10, paddingBottom: 2 },
+  galleryThumbWrapper: { position: "relative" },
+  galleryThumb: { width: 110, height: 82, borderRadius: 10 },
+  galleryRemoveBtn: {
+    position: "absolute",
+    top: -6,
+    right: -6,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  galleryAddThumb: {
+    width: 110,
+    height: 82,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 4,
+  },
+  galleryAddThumbText: { fontSize: 11, fontFamily: "Inter_400Regular" },
+  galleryEmptyBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+    paddingVertical: 18,
+  },
+  galleryEmptyText: { fontSize: 13, fontFamily: "Inter_400Regular" },
   bioText: { fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 20 },
   bioInput: {
     fontSize: 14,

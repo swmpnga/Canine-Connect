@@ -63,6 +63,7 @@ export default function OnboardingScreen() {
   const [age, setAge] = useState("");
   const [bio, setBio] = useState("");
   const [imageUri, setImageUri] = useState<string | null>(null);
+  const [extraPhotos, setExtraPhotos] = useState<string[]>([]);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [errors, setErrors] = useState<Errors>({});
   const [agreed, setAgreed] = useState(false);
@@ -91,6 +92,23 @@ export default function OnboardingScreen() {
       quality: 0.8,
     });
     if (!result.canceled) setImageUri(result.assets[0].uri);
+  };
+
+  const pickExtraPhoto = async () => {
+    if (extraPhotos.length >= 3) return;
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [4, 3],
+      quality: 0.8,
+    });
+    if (!result.canceled) {
+      setExtraPhotos((prev) => [...prev, result.assets[0].uri]);
+    }
+  };
+
+  const removeExtraPhoto = (index: number) => {
+    setExtraPhotos((prev) => prev.filter((_, i) => i !== index));
   };
 
   const toggleTag = (tag: string) =>
@@ -153,6 +171,7 @@ export default function OnboardingScreen() {
       imageUri,
       ownerName,
       tags: selectedTags,
+      photos: extraPhotos.length > 0 ? extraPhotos : undefined,
     });
     await setIsOnboarded(true);
     router.replace("/(tabs)");
@@ -401,7 +420,7 @@ export default function OnboardingScreen() {
     },
     // Step 5 — photo (optional)
     {
-      title: "Add a Photo",
+      title: "Add Photos",
       subtitle: "Show off your pup! (optional)",
       content: (
         <View style={styles.photoContent}>
@@ -412,18 +431,51 @@ export default function OnboardingScreen() {
               <View style={[styles.photoPlaceholder, { backgroundColor: colors.secondary }]}>
                 <Feather name="camera" size={40} color={colors.primary} />
                 <Text style={[styles.photoPlaceholderText, { color: colors.mutedForeground }]}>
-                  Tap to add photo
+                  Tap to add main photo
                 </Text>
               </View>
             )}
           </TouchableOpacity>
           {imageUri && (
             <TouchableOpacity onPress={pickImage}>
-              <Text style={[styles.changePhoto, { color: colors.primary }]}>Change photo</Text>
+              <Text style={[styles.changePhoto, { color: colors.primary }]}>Change main photo</Text>
             </TouchableOpacity>
           )}
+
+          {/* Extra photos */}
+          <View style={styles.extraPhotosSection}>
+            <Text style={[styles.extraPhotosLabel, { color: colors.foreground }]}>
+              More Photos{" "}
+              <Text style={{ color: colors.mutedForeground, fontFamily: "Inter_400Regular" }}>
+                ({extraPhotos.length}/3)
+              </Text>
+            </Text>
+            <View style={styles.extraPhotosRow}>
+              {extraPhotos.map((uri, idx) => (
+                <View key={idx} style={styles.extraPhotoWrapper}>
+                  <Image source={{ uri }} style={styles.extraPhotoThumb} />
+                  <TouchableOpacity
+                    style={[styles.removeExtraBtn, { backgroundColor: colors.primary }]}
+                    onPress={() => removeExtraPhoto(idx)}
+                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                  >
+                    <Feather name="x" size={10} color="white" />
+                  </TouchableOpacity>
+                </View>
+              ))}
+              {extraPhotos.length < 3 && (
+                <TouchableOpacity
+                  style={[styles.addExtraPhotoBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
+                  onPress={pickExtraPhoto}
+                >
+                  <Feather name="plus" size={22} color={colors.primary} />
+                </TouchableOpacity>
+              )}
+            </View>
+          </View>
+
           <Text style={[styles.optionalHint, { color: colors.mutedForeground }]}>
-            You can skip this and add a photo later from your profile.
+            You can skip this and add photos later from your profile.
           </Text>
         </View>
       ),
@@ -694,6 +746,32 @@ const styles = StyleSheet.create({
   },
   photoPlaceholderText: { fontSize: 14, fontFamily: "Inter_400Regular" },
   changePhoto: { fontSize: 14, fontFamily: "Inter_500Medium" },
+
+  extraPhotosSection: { alignSelf: "stretch", gap: 8 },
+  extraPhotosLabel: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  extraPhotosRow: { flexDirection: "row", gap: 10, flexWrap: "wrap" },
+  extraPhotoWrapper: { position: "relative" },
+  extraPhotoThumb: { width: 80, height: 80, borderRadius: 10 },
+  removeExtraBtn: {
+    position: "absolute",
+    top: -6,
+    right: -6,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  addExtraPhotoBtn: {
+    width: 80,
+    height: 80,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
   optionalHint: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
