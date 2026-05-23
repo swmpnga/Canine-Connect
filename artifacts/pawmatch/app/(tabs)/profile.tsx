@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
-import { router } from "expo-router";
+import { Redirect, router } from "expo-router";
 import React, { useState } from "react";
 import {
   Alert,
@@ -435,7 +435,7 @@ export default function ProfileScreen() {
     Alert.alert("Saved!", "Your dog's profile has been updated.");
   };
 
-  if (!myDog) return null;
+  if (!myDog) return <Redirect href="/onboarding" />;
 
   return (
     <ScrollView
