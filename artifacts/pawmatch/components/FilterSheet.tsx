@@ -14,6 +14,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   DEFAULT_FILTERS,
   SAMPLE_DOGS,
+  filterDogs,
+  useApp,
   type DogFilters,
 } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
@@ -213,6 +215,7 @@ export function FilterSheet({
 }: FilterSheetProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const { userLocation } = useApp();
   const [draft, setDraft] = useState<DogFilters>(initial);
 
   // Reset draft when sheet opens with new initial values
@@ -223,6 +226,11 @@ export function FilterSheet({
   const allBreeds = useMemo(
     () => Array.from(new Set(SAMPLE_DOGS.map((d) => d.breed))).sort(),
     []
+  );
+
+  const matchCount = useMemo(
+    () => filterDogs(SAMPLE_DOGS, draft, userLocation).length,
+    [draft, userLocation]
   );
 
   const toggleBreed = (b: string) => {
@@ -417,7 +425,11 @@ export function FilterSheet({
               onClose();
             }}
           >
-            <Text style={styles.applyText}>Apply filters</Text>
+            <Text style={styles.applyText}>
+              {matchCount === 0
+                ? "No dogs match"
+                : `See ${matchCount} ${matchCount === 1 ? "dog" : "dogs"}`}
+            </Text>
           </TouchableOpacity>
         </View>
       </View>
