@@ -8,15 +8,19 @@ import {
   PanResponder,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
 } from "react-native";
 import { useColors } from "@/hooks/useColors";
 import { useApp, type DogProfile } from "@/context/AppContext";
 import { formatMiles, getDogDistance } from "@/lib/geo";
+import { PhotoLightbox } from "@/components/PhotoLightbox";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const SWIPE_THRESHOLD = SCREEN_WIDTH * 0.25;
 const SWIPE_OUT_DURATION = 260;
+const IMAGE_HEIGHT = 380;
+const TAP_THRESHOLD = 8;
 
 interface DogCardProps {
   dog: DogProfile;
@@ -39,6 +43,8 @@ export function DogCard({
     "left" | "right" | "up" | null
   >(null);
   const swipedOut = useRef(false);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const touchStartY = useRef(0);
 
   const rotate = position.x.interpolate({
     inputRange: [-SCREEN_WIDTH / 2, 0, SCREEN_WIDTH / 2],
@@ -90,9 +96,10 @@ export function DogCard({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: (_, gesture) =>
         Math.abs(gesture.dx) > 5 || Math.abs(gesture.dy) > 5,
-      onPanResponderGrant: () => {
+      onPanResponderGrant: (evt) => {
         position.setOffset({ x: (position.x as any)._value, y: (position.y as any)._value });
         position.setValue({ x: 0, y: 0 });
+        touchStartY.current = evt.nativeEvent.locationY;
       },
       onPanResponderMove: (_, gesture) => {
         position.setValue({ x: gesture.dx, y: gesture.dy });
@@ -103,7 +110,15 @@ export function DogCard({
       },
       onPanResponderRelease: (_, gesture) => {
         position.flattenOffset();
-        const speed = Math.abs(gesture.vx);
+        const isTap =
+          Math.abs(gesture.dx) < TAP_THRESHOLD &&
+          Math.abs(gesture.dy) < TAP_THRESHOLD;
+        if (isTap && touchStartY.current < IMAGE_HEIGHT) {
+          setSwipeDirection(null);
+          resetPosition();
+          setLightboxIndex(0);
+          return;
+        }
         if (gesture.dx > SWIPE_THRESHOLD || (gesture.vx > 0.8 && gesture.dx > 0)) {
           forceSwipe("right");
         } else if (gesture.dx < -SWIPE_THRESHOLD || (gesture.vx < -0.8 && gesture.dx < 0)) {
@@ -131,71 +146,91 @@ export function DogCard({
     ],
   };
 
+  const allPhotos = [dog.imageUri, ...(dog.photos ?? [])];
+
   return (
-    <Animated.View
-      style={[styles.card, { backgroundColor: colors.card }, cardStyle]}
-      {...panResponder.panHandlers}
-    >
-      <Image
-        source={{ uri: dog.imageUri }}
-        style={styles.image}
-        resizeMode="cover"
-      />
+    <>
+      <Animated.View
+        style={[styles.card, { backgroundColor: colors.card }, cardStyle]}
+        {...panResponder.panHandlers}
+      >
+        <View>
+          <Image
+            source={{ uri: dog.imageUri }}
+            style={styles.image}
+            resizeMode="cover"
+          />
+          {allPhotos.length > 1 && (
+            <View style={styles.photoHint}>
+              <Feather name="image" size={12} color="#fff" />
+              <Text style={styles.photoHintText}>{allPhotos.length}</Text>
+            </View>
+          )}
+        </View>
 
-      {swipeDirection === "right" && (
-        <View style={[styles.stamp, styles.likeStamp]}>
-          <Text style={[styles.stampText, { color: "#4CAF50" }]}>WOOF!</Text>
-        </View>
-      )}
-      {swipeDirection === "left" && (
-        <View style={[styles.stamp, styles.nopeStamp]}>
-          <Text style={[styles.stampText, { color: "#FF6B6B" }]}>NOPE</Text>
-        </View>
-      )}
-      {swipeDirection === "up" && (
-        <View style={[styles.stamp, styles.superStamp]}>
-          <Text style={[styles.stampText, { color: "#4B9EFF" }]}>SUPER</Text>
-        </View>
-      )}
-
-      <View style={[styles.info, { backgroundColor: colors.card }]}>
-        <View style={styles.nameRow}>
-          <Text style={[styles.name, { color: colors.foreground }]}>
-            {dog.name},{" "}
-            <Text style={[styles.age, { color: colors.mutedForeground }]}>
-              {dog.age}y
-            </Text>
-          </Text>
-          <View style={styles.distanceBadge}>
-            <Feather name="map-pin" size={12} color={colors.primary} />
-            <Text style={[styles.distanceText, { color: colors.primary }]}>
-              {formatMiles(distance)} mi
-            </Text>
+        {swipeDirection === "right" && (
+          <View style={[styles.stamp, styles.likeStamp]}>
+            <Text style={[styles.stampText, { color: "#4CAF50" }]}>WOOF!</Text>
           </View>
-        </View>
-        <Text style={[styles.breed, { color: colors.mutedForeground }]}>
-          {dog.breed}
-        </Text>
-        <Text
-          style={[styles.bio, { color: colors.foreground }]}
-          numberOfLines={2}
-        >
-          {dog.bio}
-        </Text>
-        <View style={styles.tags}>
-          {dog.tags.map((tag) => (
-            <View
-              key={tag}
-              style={[styles.tag, { backgroundColor: colors.secondary }]}
-            >
-              <Text style={[styles.tagText, { color: colors.primary }]}>
-                {tag}
+        )}
+        {swipeDirection === "left" && (
+          <View style={[styles.stamp, styles.nopeStamp]}>
+            <Text style={[styles.stampText, { color: "#FF6B6B" }]}>NOPE</Text>
+          </View>
+        )}
+        {swipeDirection === "up" && (
+          <View style={[styles.stamp, styles.superStamp]}>
+            <Text style={[styles.stampText, { color: "#4B9EFF" }]}>SUPER</Text>
+          </View>
+        )}
+
+        <View style={[styles.info, { backgroundColor: colors.card }]}>
+          <View style={styles.nameRow}>
+            <Text style={[styles.name, { color: colors.foreground }]}>
+              {dog.name},{" "}
+              <Text style={[styles.age, { color: colors.mutedForeground }]}>
+                {dog.age}y
+              </Text>
+            </Text>
+            <View style={styles.distanceBadge}>
+              <Feather name="map-pin" size={12} color={colors.primary} />
+              <Text style={[styles.distanceText, { color: colors.primary }]}>
+                {formatMiles(distance)} mi
               </Text>
             </View>
-          ))}
+          </View>
+          <Text style={[styles.breed, { color: colors.mutedForeground }]}>
+            {dog.breed}
+          </Text>
+          <Text
+            style={[styles.bio, { color: colors.foreground }]}
+            numberOfLines={2}
+          >
+            {dog.bio}
+          </Text>
+          <View style={styles.tags}>
+            {dog.tags.map((tag) => (
+              <View
+                key={tag}
+                style={[styles.tag, { backgroundColor: colors.secondary }]}
+              >
+                <Text style={[styles.tagText, { color: colors.primary }]}>
+                  {tag}
+                </Text>
+              </View>
+            ))}
+          </View>
         </View>
-      </View>
-    </Animated.View>
+      </Animated.View>
+
+      {lightboxIndex !== null && (
+        <PhotoLightbox
+          photos={allPhotos}
+          initialIndex={lightboxIndex}
+          onClose={() => setLightboxIndex(null)}
+        />
+      )}
+    </>
   );
 }
 
@@ -288,6 +323,23 @@ const styles = StyleSheet.create({
   tagText: {
     fontSize: 12,
     fontFamily: "Inter_500Medium",
+  },
+  photoHint: {
+    position: "absolute",
+    top: 12,
+    right: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "rgba(0,0,0,0.45)",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 10,
+  },
+  photoHintText: {
+    color: "#fff",
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
   },
   distanceBadge: {
     flexDirection: "row",
