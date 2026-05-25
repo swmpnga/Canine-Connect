@@ -21,6 +21,9 @@ import Animated, {
   withSpring,
   runOnJS,
   type SharedValue,
+  FadeIn,
+  ZoomOut,
+  LinearTransition,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PhotoLightbox } from "@/components/PhotoLightbox";
@@ -126,32 +129,37 @@ function DraggableGalleryItem({
   });
 
   return (
-    <GestureDetector gesture={pan}>
-      <Animated.View style={[styles.galleryThumbWrapper, animatedStyle]}>
-        <Image source={{ uri }} style={styles.galleryThumb} />
-        {index === 0 && (
-          <View style={styles.coverBadge}>
-            <Text style={styles.coverBadgeText}>1st</Text>
-          </View>
-        )}
-        {editing && (
-          <>
-            <TouchableOpacity
-              style={[styles.galleryRemoveBtn, { backgroundColor: colors.primary }]}
-              onPress={onRemove}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Feather name="x" size={10} color="white" />
-            </TouchableOpacity>
-            {total > 1 && (
-              <View style={styles.dragHandle}>
-                <Feather name="menu" size={10} color="white" />
-              </View>
-            )}
-          </>
-        )}
-      </Animated.View>
-    </GestureDetector>
+    <Animated.View
+      layout={LinearTransition.springify().damping(20).stiffness(220)}
+      exiting={ZoomOut.springify().damping(20).stiffness(220)}
+    >
+      <GestureDetector gesture={pan}>
+        <Animated.View style={[styles.galleryThumbWrapper, animatedStyle]}>
+          <Image source={{ uri }} style={styles.galleryThumb} />
+          {index === 0 && (
+            <View style={styles.coverBadge}>
+              <Text style={styles.coverBadgeText}>1st</Text>
+            </View>
+          )}
+          {editing && (
+            <>
+              <TouchableOpacity
+                style={[styles.galleryRemoveBtn, { backgroundColor: colors.primary }]}
+                onPress={onRemove}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Feather name="x" size={10} color="white" />
+              </TouchableOpacity>
+              {total > 1 && (
+                <View style={styles.dragHandle}>
+                  <Feather name="menu" size={10} color="white" />
+                </View>
+              )}
+            </>
+          )}
+        </Animated.View>
+      </GestureDetector>
+    </Animated.View>
   );
 }
 
@@ -187,7 +195,7 @@ function DraggableGallery({
     <View style={styles.galleryRow}>
       {photos.map((uri, idx) => (
         <DraggableGalleryItem
-          key={idx}
+          key={uri}
           uri={uri}
           index={idx}
           total={photos.length}
@@ -200,18 +208,23 @@ function DraggableGallery({
         />
       ))}
       {editing && photos.length < 3 && (
-        <TouchableOpacity
-          style={[
-            styles.galleryAddThumb,
-            { backgroundColor: colors.secondary, borderColor: colors.border },
-          ]}
-          onPress={onAdd}
+        <Animated.View
+          entering={FadeIn.springify().damping(20).stiffness(220)}
+          layout={LinearTransition.springify().damping(20).stiffness(220)}
         >
-          <Feather name="plus" size={24} color={colors.primary} />
-          <Text style={[styles.galleryAddThumbText, { color: colors.mutedForeground }]}>
-            Add photo
-          </Text>
-        </TouchableOpacity>
+          <TouchableOpacity
+            style={[
+              styles.galleryAddThumb,
+              { backgroundColor: colors.secondary, borderColor: colors.border },
+            ]}
+            onPress={onAdd}
+          >
+            <Feather name="plus" size={24} color={colors.primary} />
+            <Text style={[styles.galleryAddThumbText, { color: colors.mutedForeground }]}>
+              Add photo
+            </Text>
+          </TouchableOpacity>
+        </Animated.View>
       )}
     </View>
   );
