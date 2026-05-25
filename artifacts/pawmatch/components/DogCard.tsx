@@ -116,7 +116,7 @@ export function DogCard({
         if (isTap && touchStartY.current < IMAGE_HEIGHT) {
           setSwipeDirection(null);
           resetPosition();
-          setLightboxIndex(0);
+          setLightboxIndex(viewedIndex);
           return;
         }
         if (gesture.dx > SWIPE_THRESHOLD || (gesture.vx > 0.8 && gesture.dx > 0)) {
@@ -151,6 +151,7 @@ export function DogCard({
       ? [...dog.photos, dog.imageUri]
       : [dog.imageUri];
   const [coverUri, setCoverUri] = useState(allPhotos[0]);
+  const [viewedIndex, setViewedIndex] = useState(0);
 
   return (
     <>
@@ -168,9 +169,13 @@ export function DogCard({
             resizeMode="cover"
           />
           {allPhotos.length > 1 && (
-            <View style={styles.photoHint}>
-              <Feather name="image" size={12} color="#fff" />
-              <Text style={styles.photoHintText}>{allPhotos.length}</Text>
+            <View style={styles.photoDots}>
+              {allPhotos.map((_, i) => (
+                <View
+                  key={i}
+                  style={[styles.photoDot, { opacity: i === viewedIndex ? 1 : 0.35 }]}
+                />
+              ))}
             </View>
           )}
         </View>
@@ -234,7 +239,11 @@ export function DogCard({
         <PhotoLightbox
           photos={allPhotos}
           initialIndex={lightboxIndex}
-          onClose={() => setLightboxIndex(null)}
+          onClose={(lastIndex) => {
+            setViewedIndex(lastIndex);
+            setCoverUri(allPhotos[lastIndex] ?? dog.imageUri);
+            setLightboxIndex(null);
+          }}
         />
       )}
     </>
@@ -342,22 +351,22 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: "Inter_500Medium",
   },
-  photoHint: {
+  photoDots: {
     position: "absolute",
-    top: 12,
-    right: 12,
+    bottom: 10,
+    alignSelf: "center",
+    left: 0,
+    right: 0,
     flexDirection: "row",
+    justifyContent: "center",
     alignItems: "center",
-    gap: 4,
-    backgroundColor: "rgba(0,0,0,0.45)",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 10,
+    gap: 6,
   },
-  photoHintText: {
-    color: "#fff",
-    fontSize: 12,
-    fontFamily: "Inter_600SemiBold",
+  photoDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#fff",
   },
   distanceBadge: {
     flexDirection: "row",

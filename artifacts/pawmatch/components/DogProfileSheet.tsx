@@ -361,7 +361,10 @@ export function DogProfileSheet({
             <PhotoLightbox
               photos={allPhotos}
               initialIndex={lightboxIndex}
-              onClose={() => setLightboxIndex(null)}
+              onClose={(lastIndex) => {
+                setHeroUri(allPhotos[lastIndex] ?? dog.imageUri);
+                setLightboxIndex(null);
+              }}
             />
           )}
         </View>

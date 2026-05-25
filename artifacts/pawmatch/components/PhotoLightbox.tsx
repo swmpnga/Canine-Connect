@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 export interface PhotoLightboxProps {
   photos: string[];
   initialIndex: number;
-  onClose: () => void;
+  onClose: (lastIndex: number) => void;
 }
 
 export function PhotoLightbox({ photos, initialIndex, onClose }: PhotoLightboxProps) {
@@ -45,7 +45,7 @@ export function PhotoLightbox({ photos, initialIndex, onClose }: PhotoLightboxPr
       toValue: 0,
       duration: 180,
       useNativeDriver: true,
-    }).start(onClose);
+    }).start(() => onClose(currentIndex));
   };
 
   const onViewableItemsChanged = useRef(

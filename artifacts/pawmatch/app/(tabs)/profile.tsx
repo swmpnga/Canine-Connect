@@ -804,7 +804,7 @@ export default function ProfileScreen() {
         <PhotoLightbox
           photos={allPhotos}
           initialIndex={Math.min(lightboxIndex, allPhotos.length - 1)}
-          onClose={() => setLightboxIndex(null)}
+          onClose={(_lastIndex) => setLightboxIndex(null)}
         />
       )}
       {previewOpen && myDog && myDogAsProfile(myDog) && (
