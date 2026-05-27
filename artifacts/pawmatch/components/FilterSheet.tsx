@@ -419,7 +419,11 @@ export function FilterSheet({
           ]}
         >
           <TouchableOpacity
-            style={[styles.applyBtn, { backgroundColor: colors.primary }]}
+            style={[
+              styles.applyBtn,
+              { backgroundColor: colors.primary, opacity: matchCount === 0 ? 0.45 : 1 },
+            ]}
+            disabled={matchCount === 0}
             onPress={() => {
               onApply(draft);
               onClose();
