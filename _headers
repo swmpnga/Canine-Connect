@@ -1,0 +1,26 @@
+# Security headers for all routes
+/*
+  # CSP: scripts only from our own origin; styles self + inline (required by react-native-web's
+  # runtime style injection); images from self, local blobs/data URIs (photo upload preview),
+  # and Unsplash (sample dog photos); fonts from self and Google Fonts CDN (Inter).
+  # No other origin can be contacted, embedded, or executed.
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://images.unsplash.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://fonts.gstatic.com https://images.unsplash.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  # Block MIME-type sniffing
+  X-Content-Type-Options: nosniff
+  # Belt-and-suspenders clickjacking protection (CSP frame-ancestors is the modern control)
+  X-Frame-Options: DENY
+  # Don't leak full URLs to third parties
+  Referrer-Policy: strict-origin-when-cross-origin
+  # The web build needs no powerful browser APIs; deny them outright
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  # Cross-origin isolation hygiene
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+
+# Long-cache immutable hashed assets (filenames change when content changes)
+/_expo/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Never cache the HTML shell so deploys take effect immediately
+/index.html
+  Cache-Control: no-cache
