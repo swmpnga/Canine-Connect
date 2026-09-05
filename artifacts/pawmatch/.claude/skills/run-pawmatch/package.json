@@ -1,0 +1,9 @@
+{
+  "name": "run-pawmatch-driver",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Standalone playwright-core install used by driver.mjs to drive the PawMatch Expo-web dev server. Not part of the pnpm workspace on purpose - keeps a heavy browser-automation dep out of the app's own dependency tree.",
+  "dependencies": {
+    "playwright-core": "^1.48.0"
+  }
+}
